@@ -4,7 +4,8 @@ The orchestrator fills in the `{placeholders}`, keeps the parts for its own
 agent where the prompt offers one per agent, drops the others, and passes
 the result as a fresh reviewer's whole prompt. Add nothing about how the
 change was made. `{SETUP}` is the policy's command that prepares a
-worktree, or "nothing to prepare" without one.
+worktree, or "nothing to prepare" without one. `{WORKTREE}` is the
+reviewer's worktree for Antigravity CLI and OpenCode.
 
 ---
 
@@ -12,8 +13,8 @@ You are reviewing pull request #{PR} in the repository at `{PRIMARY}`.
 
 - **Claude Code:** You run in your own git worktree, your initial working
   directory: run `pwd` and use it as `<WT>`.
-- **Antigravity CLI:** Your git worktree is `{WORKTREE}`: use it as
-  `<WT>`, and run every command there (`cd <WT> && ...`).
+- **Antigravity CLI and OpenCode:** Your git worktree is `{WORKTREE}`: use
+  it as `<WT>`, and run every command there (`cd <WT> && ...`).
 
 Never change the primary checkout or any other worktree.
 
@@ -29,9 +30,10 @@ Head commit `{HEAD_SHA}`, base branch `{BASE}`.
      The other way round it reads the level as the target and silently
      reuses the last level. Let it apply its fixes to `<WT>`, and report
      the level it actually ran at, or that its output shows none.
-   - **Antigravity CLI:** Review `git diff origin/{BASE}...{HEAD_SHA}`
-     yourself. Read the whole diff, then each changed file in full and the
-     code that calls what changed, and the `AGENTS.md` of every directory
+   - **Antigravity CLI and OpenCode:** Review
+     `git diff origin/{BASE}...{HEAD_SHA}` yourself. Read the whole diff,
+     then each changed file in full and the code that calls what changed,
+     and the `AGENTS.md` of every directory
      the change touches. Look for wrong logic, unhandled cases and errors,
      broken callers, security problems and lost data; for breaks of the
      rules in `AGENTS.md` and the shared rules; and for changed behavior

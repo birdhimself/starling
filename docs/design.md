@@ -271,21 +271,26 @@ Starling works in repositories on GitHub and on Forgejo.
   merged and sets the bases, since Forgejo does not move a pull request
   off a merged base by itself. `stack merge` fails there: the pull
   requests merge one at a time.
-- **Reviews in Antigravity CLI.** `ship-issue` keeps its independent
-  review there: the reviewer is a subagent with a fresh context
-  (`invoke_subagent`), in a worktree that the orchestrator creates with
-  `git worktree add`, so that it depends on no workspace feature of the
-  agent. Antigravity CLI has no `/code-review`, so the reviewer prompt
-  holds a short review procedure for it, with the same output. The other
-  choices were a skill that ships without review and a `ship-issue` that
-  drops the review where it cannot spawn a reviewer; both would mark pull
-  requests ready that nobody but their author read.
-- **Reviews take a range, not a pull request number.** The reviewers of
-  `ship-issue` run `/code-review` on
-  `origin/<base>...<head commit>`. A number makes `/code-review` look the
-  pull request up itself, which it can only do on some forges, and the
-  range is also the right diff for a pull request in a stack, whose base
-  is not the default branch.
+- **Reviews in Antigravity CLI and OpenCode.** `ship-issue` keeps its
+  independent review there: the reviewer is a subagent with a fresh context
+  (`invoke_subagent` in Antigravity CLI, `subagent` in OpenCode), in a
+  worktree that the orchestrator creates with `git worktree add`, so that
+  it depends on no workspace feature of the agent. OpenCode's worktree
+  lives in `.opencode/worktrees/`, inside the repository, so that the
+  reviewer's file tools can reach it; the orchestrator adds that folder to
+  `info/exclude`, since `git status` would otherwise list it and `git add`
+  stage it as an embedded repository. Neither has `/code-review`, so the
+  reviewer prompt holds a short review procedure for them, with the same
+  output. The other choices were a skill that ships without review and a
+  `ship-issue` that drops the review where it cannot spawn a reviewer;
+  both would mark pull requests ready that nobody but their author read.
+- **Reviews take a range, not a pull request number.** The reviewer runs
+  on `origin/<base>...<head commit>`: Claude Code's `/code-review` command
+  takes it as its argument, and the other reviewers read the diff
+  themselves. A number makes `/code-review` look the pull request up
+  itself, which it can only do on some forges, and the range is also the
+  right diff for a pull request in a stack, whose base is not the default
+  branch.
 - **Scripts find the wrapper next to themselves,** and `STARLING_FORGE`
   names another one, which is how the tests put a fake in its place. The
   wrapper itself is tested against a fake `curl` and a fake `gh`.

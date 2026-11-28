@@ -215,15 +215,15 @@ I use Starling with Claude Code, Codex, OpenCode and Antigravity CLI
   does not resolve the import line, so the sentence around it asks Codex to
   read the file, which it does most of the time but not always. The rules
   that matter are enforced by the git hook and CI, so a miss costs a failed
-  check, not a bad commit. `ship-issue` needs Claude Code or Antigravity
-  CLI, because it spawns a fresh agent to review.
+  check, not a bad commit. `ship-issue` needs Claude Code, Antigravity
+  CLI or OpenCode, because it spawns a fresh agent to review.
 - **OpenCode** reads `AGENTS.md` and finds the skills in `.claude/skills`
   and `.agents/skills`. Its plugin in `.opencode/plugins/starling/`
   activates the hooks when the project loads and runs the bypass guard,
   because OpenCode reads neither `.claude/settings.json` nor
-  `.agents/hooks.json`. Tested with OpenCode 2.4.1. `ship-issue` needs
-  Claude Code or Antigravity CLI, because it spawns a fresh agent to
-  review.
+  `.agents/hooks.json`. Tested with OpenCode 2.4.1. In `ship-issue` it
+  spawns the reviewer with the `subagent` tool; the reviewer does its own
+  review, since OpenCode has no `/code-review`.
 - **Antigravity CLI** reads `AGENTS.md` and follows the second form of the
   import on the import line, `@[Starling](.starling/AGENTS.md)`. It finds
   the skills in `.agents/skills` and runs the hooks in `.agents/hooks.json`.

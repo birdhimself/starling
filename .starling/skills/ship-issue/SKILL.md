@@ -1,6 +1,6 @@
 ---
 name: ship-issue
-description: Takes an issue through the whole pipeline in Claude Code or Antigravity CLI. It implements the issue with implement-issue, has each resulting pull request reviewed by a fresh agent that never saw the implementation, applies the findings with apply-review-findings, asks the user about held findings in one round, and brings each pull request to ready with finish-pr. Ends at ready pull requests, never merged. Use when asked to ship, fully deliver, or implement and review an issue end to end. Do not use for implementing without a review (use `implement-issue`), for shipping several issues at once, for answering review threads (use `resolve-review-threads`), for reviewing an existing pull request on its own, or for merging.
+description: Takes an issue through the whole pipeline in Claude Code, Antigravity CLI or OpenCode. It implements the issue with implement-issue, has each resulting pull request reviewed by a fresh agent that never saw the implementation, applies the findings with apply-review-findings, asks the user about held findings in one round, and brings each pull request to ready with finish-pr. Ends at ready pull requests, never merged. Use when asked to ship, fully deliver, or implement and review an issue end to end. Do not use for implementing without a review (use `implement-issue`), for shipping several issues at once, for answering review threads (use `resolve-review-threads`), for reviewing an existing pull request on its own, or for merging.
 argument-hint: "<issue>"
 ---
 
@@ -11,8 +11,8 @@ saw the implementation happen, fold the fixes in, and end with ready pull
 requests. What is left for the user is testing the change and merging it.
 
 This skill needs an agent that can spawn a subagent with a fresh context:
-Claude Code or Antigravity CLI. In another agent, say so, and offer the
-`implement-issue` skill followed by the `finish-pr` skill instead.
+Claude Code, Antigravity CLI or OpenCode. In another agent, say so, and
+offer the `implement-issue` skill followed by the `finish-pr` skill instead.
 
 ## Contract
 
@@ -46,8 +46,8 @@ For each pull request, bottom of a stack first, spawn a fresh reviewer
 with `references/reviewer-prompt.md` as its whole prompt. Fill it in with
 the repository's path, the pull request number, its head commit, its
 actual base branch (the branch below it in a stack), the policy's worktree
-setup, a patch path outside the repository and, in Antigravity CLI, the
-reviewer's worktree. Keep the prompt's parts for your agent:
+setup, a patch path outside the repository and, in Antigravity CLI and
+OpenCode, the reviewer's worktree. Keep the prompt's parts for your agent:
 
 - **Claude Code:** the Agent tool with `subagent_type: "general-purpose"`
   and `isolation: "worktree"`, with the prompt's Claude Code parts. The
@@ -63,6 +63,26 @@ reviewer's worktree. Keep the prompt's parts for your agent:
   report. Antigravity CLI has no `/code-review`, so the prompt gives the
   reviewer the review to do itself. Once its findings are applied, remove
   the worktree: `git worktree remove --force "$wt"`.
+
+- **OpenCode:** first create the reviewer's worktree inside the repository,
+  so that its file tools can reach it, and keep it out of the primary
+  checkout's `git status`, where `git add` would stage it as an embedded
+  repository:
+
+  ```sh
+  wt="$(git rev-parse --show-toplevel)/.opencode/worktrees/review-<pr>" &&
+    exclude=$(git rev-parse --git-path info/exclude) &&
+    mkdir -p "$(dirname "$exclude")" "$(dirname "$wt")" &&
+    { grep -qsx '/.opencode/worktrees/' "$exclude" ||
+      echo /.opencode/worktrees/ >>"$exclude"; } &&
+    git worktree add --detach "$wt" <head commit>
+  ```
+
+  Spawn the reviewer with the `subagent` tool and the `general` agent, with
+  the prompt's OpenCode parts and `$wt` as its worktree, and wait for its
+  report. OpenCode has no `/code-review`, so the prompt gives the reviewer
+  the review to do itself. Once its findings are applied, remove the
+  worktree: `git worktree remove --force "$wt"`.
 
 Pass nothing else: no notes on how the change was made, and no assessment
 of your own. Never reuse a reviewer for a second pull request.
