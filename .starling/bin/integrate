@@ -12,6 +12,8 @@
 #     Antigravity CLI's form of the import to the line of earlier versions
 #   - links Starling's skills into .claude/skills/ and .agents/skills/ and
 #     removes links to skills Starling no longer has
+#   - replaces .opencode/plugins/starling/ with the OpenCode plugin, or
+#     removes it when the source has none
 #   - copies the workflows for the repository's forge, from
 #     .starling/workflows/github/ into .github/workflows/ or from
 #     .starling/workflows/forgejo/ into .forgejo/workflows/, with the default
@@ -134,6 +136,16 @@ for dir in .claude/skills .agents/skills; do
 	done
 done
 
+# OpenCode plugin. Starling owns .opencode/plugins/starling/ and replaces it
+# whole on every update; the project's other plugins stay.
+if [ -d .starling/opencode/plugins/starling ]; then
+	mkdir -p .opencode/plugins
+	rm -rf .opencode/plugins/starling
+	cp -R .starling/opencode/plugins/starling .opencode/plugins/starling
+elif [ -e .opencode/plugins/starling ] || [ -L .opencode/plugins/starling ]; then
+	rm -rf .opencode/plugins/starling
+fi
+
 # Workflows, for the forge the repository is on and with its default branch
 # in place of main. Without a remote the forge is unknown: GitHub's are
 # installed, and the next update corrects that.
@@ -156,20 +168,31 @@ for wf in .starling/workflows/"$forge"/*.yml; do
 done
 [ "$branch" = main ] || note "The workflows run on pushes to $branch, this repository's default branch."
 
-# Prettier. Every update replaces .starling/, so a project that formats its
-# tree must leave it alone; Prettier reads .prettierignore.
+# Prettier. Every update replaces .starling/ and the OpenCode plugin, so a
+# project that formats its tree must leave them alone; Prettier reads
+# .prettierignore.
 prettier=
 for f in .prettierrc .prettierrc.* prettier.config.* .prettierignore; do
 	[ ! -e "$f" ] || prettier=1
 done
 [ ! -f package.json ] || ! grep -q '"prettier"' package.json || prettier=1
-if [ -n "$prettier" ] && ! grep -Eqs '^/?\.starling(/(\*\*)?)?[[:space:]]*$' .prettierignore; then
-	if [ -s .prettierignore ]; then
-		[ -z "$(tail -c 1 .prettierignore)" ] || echo >>.prettierignore
-		echo >>.prettierignore
+if [ -n "$prettier" ]; then
+	starling_ignored=1 plugin_ignored=1
+	grep -Eqs '^/?\.starling(/(\*\*)?)?[[:space:]]*$' .prettierignore || starling_ignored=0
+	grep -Eqs '^/?\.opencode/plugins/starling(/(\*\*)?)?[[:space:]]*$' .prettierignore ||
+		plugin_ignored=0
+	if [ "$starling_ignored" = 0 ] || [ "$plugin_ignored" = 0 ]; then
+		if [ -s .prettierignore ]; then
+			[ -z "$(tail -c 1 .prettierignore)" ] || echo >>.prettierignore
+			echo >>.prettierignore
+		fi
+		if [ "$starling_ignored" = 0 ] && [ "$plugin_ignored" = 0 ]; then
+			printf '%s\n' "# Starling's files are managed by Starling and replaced on every update." \
+				>>.prettierignore
+		fi
+		[ "$starling_ignored" = 1 ] || printf '%s\n' .starling/ >>.prettierignore
+		[ "$plugin_ignored" = 1 ] || printf '%s\n' .opencode/plugins/starling/ >>.prettierignore
 	fi
-	printf '%s\n' "# Starling's files are managed by Starling and replaced on every update." \
-		.starling/ >>.prettierignore
 fi
 
 # Renovate. Starling bumps the actions it pins, and every update replaces
@@ -252,7 +275,7 @@ else
 	echo "Updated Starling from $old to $version."
 	header="build: update Starling to $version"
 fi
-changes=$(git status --short -- .starling AGENTS.md CLAUDE.md .claude .agents .github/workflows .forgejo/workflows .prettierignore)
+changes=$(git status --short -- .starling AGENTS.md CLAUDE.md .claude .agents .opencode .github/workflows .forgejo/workflows .prettierignore)
 if [ -z "$changes" ]; then
 	echo "Nothing changed."
 else

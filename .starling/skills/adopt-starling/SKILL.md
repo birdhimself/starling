@@ -38,7 +38,7 @@ It only reads, and prints the facts: the installed version and whether an
 update brought new skills, the repository's own skills, name clashes,
 Starling's skills, which of them read a policy file and what it may hold,
 the instruction files, the hooks, other commit checks, the scopes, the
-Claude Code settings and Renovate.
+Claude Code settings, the OpenCode plugin and Renovate.
 
 After an update, `New skills:` names what to compare first, but go
 through everything: a skill that existed before may have grown to cover
@@ -120,8 +120,9 @@ Everything else stays word for word: this is not a rewrite.
   `git config --unset core.hooksPath && .starling/bin/activate-hooks`.
 - **Other commit checks:** Starling's checker replaces commitlint.
   Propose removing its configuration and its dependency.
-- **Settings and Renovate:** when the survey says the settings lack
-  Starling's hooks or Renovate needs a rule, propose that edit.
+- **Settings, the plugin and Renovate:** when the survey says the settings
+  or the OpenCode plugin lack Starling's hooks, or Renovate needs a rule,
+  propose that edit.
 
 ## 6. Propose
 
