@@ -23,6 +23,7 @@
 #                    500 commits used
 #   Settings:        whether .claude/settings.json, .agents/hooks.json and
 #                    .opencode/plugins/starling/ have Starling's hooks
+#   OpenCode:        commands and skills of the project's own, and its config
 #   Renovate:        whether its configuration leaves Starling's files alone
 #
 # Run it anywhere inside the repository.
@@ -259,6 +260,31 @@ if [ -f .opencode/plugins/starling/index.ts ] &&
 else
 	echo "  .opencode/plugins/starling/ lacks Starling's plugin; install or update Starling"
 fi
+
+echo "OpenCode:"
+any=
+for file in .opencode/command/*.md .opencode/commands/*.md; do
+	[ -f "$file" ] || continue
+	any=1
+	name=$(basename "$file" .md)
+	case $theirs in
+	*" $name "*) echo "  $file: repeats Starling's $name skill; use @$name and remove the command" ;;
+	*) echo "  $file: a command of the project's own" ;;
+	esac
+done
+for entry in .opencode/skills/*; do
+	[ -e "$entry" ] || [ -L "$entry" ] || continue
+	[ -L "$entry" ] && continue
+	[ -f "$entry/SKILL.md" ] || continue
+	any=1
+	echo "  $entry: a skill of the project's own; move it to .agents/skills/$(basename "$entry")"
+done
+for file in opencode.json opencode.jsonc .opencode/opencode.json .opencode/opencode.jsonc; do
+	[ -f "$file" ] || continue
+	any=1
+	echo "  $file: keep its own entries; Starling needs none"
+done
+[ -n "$any" ] || echo "  none"
 
 echo "Renovate:"
 renovate=
