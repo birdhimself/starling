@@ -4,9 +4,9 @@ These rules come from [Starling](https://github.com/birdhimself/starling)
 and apply to every repository that imports this file. A repository's own
 `AGENTS.md` may refine them for its project; its checks apply either way.
 
-`.starling/` is managed by Starling and replaced on every update
-(`.starling/bin/update`). Never edit files in it: changes belong in the
-Starling repository.
+`.starling/` and `.opencode/plugins/starling/` are managed by Starling and
+replaced on every update (`.starling/bin/update`). Never edit files in
+them: changes belong in the Starling repository.
 
 ## Working with the maintainer
 
@@ -67,8 +67,8 @@ Starling repository.
 
 ## Instruction files
 
-- Agent instructions go in `AGENTS.md`, never `CLAUDE.md`: Claude Code and
-  Codex both read `AGENTS.md`.
+- Agent instructions go in `AGENTS.md`, never `CLAUDE.md`: Claude Code,
+  Codex, OpenCode and Antigravity CLI all read `AGENTS.md`.
 - Update `AGENTS.md` only when a change introduces or invalidates durable
   instructions. Leave out feature summaries, temporary notes and what the
   code already makes clear. Keep commands and paths accurate.
@@ -77,8 +77,8 @@ Starling repository.
 
 - Create, change, rename or split a skill with the `write-skill` skill,
   and check one with the `test-skill` skill. A repository's own skills
-  live in `.agents/skills/<name>/`, where Codex finds them, linked from
-  `.claude/skills/<name>` for Claude Code.
+  live in `.agents/skills/<name>/`, where Codex, OpenCode and Antigravity
+  CLI find them, linked from `.claude/skills/<name>` for Claude Code.
 - A repository adapts one of Starling's skills to itself in
   `.agents/policy/<skill>.md`, which that skill reads, never by copying
   or editing the skill.

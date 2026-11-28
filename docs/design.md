@@ -9,7 +9,8 @@ implements it, rather than working around it.
 Starling holds the agent instructions, skills, scripts and checks shared
 across my repositories, so they are written once instead of repeated per
 project and do not drift apart. It serves every coding agent, not only
-Claude Code: Codex, Antigravity CLI and others read the same files.
+Claude Code: Codex, OpenCode, Antigravity CLI and others read the same
+files.
 
 ## Installation model
 
@@ -43,11 +44,13 @@ Claude Code: Codex, Antigravity CLI and others read the same files.
 ├── skills/<name>/               # shared skills
 ├── claude-settings.json         # merged into .claude/settings.json
 ├── agents-hooks.json            # merged into .agents/hooks.json
+├── opencode/plugins/starling/   # the OpenCode plugin, copied as it is
 └── workflows/<forge>/           # copied to where the forge reads them
 .claude/skills/<name>  -> ../../.starling/skills/<name>   # for Claude Code
-.agents/skills/<name>  -> ../../.starling/skills/<name>   # for Codex and
-                                 # Antigravity CLI
+.agents/skills/<name>  -> ../../.starling/skills/<name>   # for Codex,
+                                 # OpenCode and Antigravity CLI
 .agents/hooks.json                                        # Antigravity CLI's hooks
+.opencode/plugins/starling/                               # OpenCode's plugin
 .github/workflows/starling-commits.yml                    # CI commit check,
                                  # on Forgejo in .forgejo/workflows/
 .starling.conf                   # optional, owned by the project
@@ -56,9 +59,10 @@ AGENTS.md                        # owned by the project, plus one import line
 
 Starling also writes a few files outside `.starling/`: the skill links, the
 import line in `AGENTS.md`, its entries in `.claude/settings.json`, its
-hook set in `.agents/hooks.json` and the CI workflow. The installer and the updater own exactly those paths and
-rewrite them on every update. Everything else belongs to the project,
-including its own skills and `.starling.conf`.
+hook set in `.agents/hooks.json`, the OpenCode plugin and the CI workflow.
+The installer and the updater own exactly those paths and rewrite them on
+every update. Everything else belongs to the project, including its own
+skills and `.starling.conf`.
 
 ## Install and update
 
@@ -76,8 +80,10 @@ including its own skills and `.starling.conf`.
   sets up what Starling owns outside it: the import line (once, after the
   first heading; a lone `CLAUDE.md` is renamed to `AGENTS.md`), skill links
   (pruned when a skill is gone; a project's own entry of the same name is
-  left alone and reported), `starling-*.yml` workflows (those of the
-  repository's forge, see Forges, with the default branch from
+  left alone and reported), the OpenCode plugin
+  (`.opencode/plugins/starling/`, replaced whole and removed when the source
+  has none; the project's other plugins stay), `starling-*.yml` workflows
+  (those of the repository's forge, see Forges, with the default branch from
   `origin/HEAD`; pruned when gone or installed for the other forge),
   `.claude/settings.json`
   (created, or merged with `jq`: Starling's attribution keys, without the
@@ -86,19 +92,19 @@ including its own skills and `.starling.conf`.
   `.agents/hooks.json` (created, or its `starling` hook set replaced with
   `jq`; without `jq`, a note), and the hook activation (its note passed
   on).
-- Formatters and bots: every update replaces `.starling/` and the workflows,
-  so a project's tools must leave them alone. In a project that uses
-  Prettier (a Prettier config or ignore file, or `prettier` in
-  `package.json`), `integrate` appends `.starling/` to `.prettierignore`
-  with a comment, once, and notes when `jq` rewrote an existing
-  `.claude/settings.json`, whose layout Prettier may change. The payload is
-  Prettier-clean with default options anyway; Starling's CI checks it with a
-  pinned Prettier. For Renovate it prints a `packageRules` entry
-  (`matchFileNames` for `.starling/**` and
-  `.github/workflows/starling-*.yml`, `enabled: false`; on Forgejo the
-  workflows' path there) until the config mentions that workflow path;
-  `sh` and `awk` cannot edit JSON5 safely, so it does not add the entry
-  itself.
+- Formatters and bots: every update replaces `.starling/`, the OpenCode
+  plugin and the workflows, so a project's tools must leave them alone. In a
+  project that uses Prettier (a Prettier config or ignore file, or
+  `prettier` in `package.json`), `integrate` appends `.starling/` and
+  `.opencode/plugins/starling/` to `.prettierignore` with a comment, once,
+  and notes when `jq` rewrote an existing `.claude/settings.json`, whose
+  layout Prettier may change. The payload is Prettier-clean with default
+  options anyway; Starling's CI checks it with a pinned Prettier. For
+  Renovate it prints a `packageRules` entry (`matchFileNames` for
+  `.starling/**` and `.github/workflows/starling-*.yml`, `enabled: false`;
+  on Forgejo the workflows' path there) until the config mentions that
+  workflow path; `sh` and `awk` cannot edit JSON5 safely, so it does not add
+  the entry itself.
 - The summary ends with a hint at the `adopt-starling` skill, by the path
   of its file, when a first install finds agent instructions or skills of
   the project's own, and when an update brought skills, which it names.
@@ -365,17 +371,18 @@ The `commit-changes` skill describes the format, and
 
 Rules that must hold are enforced; instructions explain them.
 
-| Layer                            | What                                                  | Catches                                                       |
-| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| `.starling/bin/check-commit-msg` | the single implementation of the commit rules         | used by all layers below                                      |
-| commit-msg hook                  | `.starling/hooks/commit-msg` via `core.hooksPath`     | every local commit                                            |
-| agent hook                       | `.starling/bin/deny-hook-bypass` blocks hook bypasses | agents getting around the hooks                               |
-| CI workflow                      | runs the checker over the pushed range                | everything else: web edits, bots, clones without active hooks |
+| Layer                            | What                                                                          | Catches                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `.starling/bin/check-commit-msg` | the single implementation of the commit rules                                 | used by all layers below                                      |
+| commit-msg hook                  | `.starling/hooks/commit-msg` via `core.hooksPath`                             | every local commit                                            |
+| agent hooks                      | `.starling/bin/deny-hook-bypass` in Claude Code, Antigravity CLI and OpenCode | agents getting around the hooks                               |
+| CI workflow                      | runs the checker over the pushed range                                        | everything else: web edits, bots, clones without active hooks |
 
 - `core.hooksPath` is local git config, so each clone must activate the
   hooks once: `.starling/bin/activate-hooks`. Claude Code runs it at the
-  start of every session (local, container and web), and Antigravity CLI
-  at the first prompt of every conversation; people run it after
+  start of every session (local, container and web), Antigravity CLI at the
+  first prompt of every conversation, and OpenCode's plugin when it loads
+  the project; people run it after
   cloning, or a dev container's `postCreateCommand` or a Node `prepare`
   script does (`test ! -d .starling || sh .starling/bin/activate-hooks || true`:
   npm runs `prepare` on every `npm ci`, also in Docker builds that leave
@@ -503,6 +510,35 @@ same file, which a test checks.
   permissions; one that prints `{}` would deny every command, so the guard
   must stay silent when it allows.
 
+## OpenCode plugin
+
+`.starling/opencode/plugins/starling/index.ts`, installed as
+`.opencode/plugins/starling/index.ts` by `integrate`. OpenCode loads every
+directory under `.opencode/plugins/`, so no configuration points at it, and
+the installer makes no entry in an `opencode.json`.
+
+- OpenCode reads neither `.claude/settings.json` nor `.agents/hooks.json`,
+  so the hooks need a plugin. It does read `.claude/skills` and
+  `.agents/skills` as compatibility sources, so the skill links serve it
+  too, and no third link is made.
+- The plugin runs `activate-hooks` in `setup`, when OpenCode loads the
+  project, and keeps its output. Unlike Claude Code's `SessionStart`, a
+  plugin's `setup` output does not reach the model, so the plugin adds the
+  note to the instructions through the `context` hook. OpenCode rebuilds
+  them for every model request, so the note goes in every time: added only
+  once, it would reach the first request alone. The note is the husky
+  warning or the reason activation failed.
+- `tool.hook("execute.before")` runs `deny-hook-bypass` for the agent's
+  `shell` tool, with the command in Claude Code's hook input shape, and
+  throws the guard's standard error on exit 2. OpenCode shows that message
+  to the model, as both other agents do. It must not be the shell hook:
+  `create.before` runs after the tool hook, and a command the tool hook
+  blocks never reaches it.
+- The plugin is replaced whole on every update, and Prettier is told to
+  leave it alone, like `.starling/`. The project's other plugins stay.
+- It is written for OpenCode V2 and tested with 2.4.1; an older OpenCode
+  may not load it. The commit-msg hook and CI still check commits there.
+
 ## Skills
 
 The rules for skills are in
@@ -515,8 +551,9 @@ them:
 
 - **Where skills live.** Starling's are in `.starling/skills/`, linked from
   `.claude/skills/` and `.agents/skills/`. A project's own are in
-  `.agents/skills/<name>/`, where Codex finds them, linked from
-  `.claude/skills/<name>` for Claude Code. Claude Code's validator does not
+  `.agents/skills/<name>/`, where Codex, OpenCode and Antigravity CLI find
+  them, linked from `.claude/skills/<name>` for Claude Code. Claude Code's
+  validator does not
   read links, so a project's `.agents/skills` (which also holds the links to
   Starling's skills) fails `--strict` on that warning alone, which
   `test-skill` treats as expected.
@@ -688,3 +725,20 @@ Checked on 2026-11-23 with Antigravity CLI 1.5.15 and Claude Code 2.1.330.
 - Antigravity CLI finds skills in `.agents/skills/<name>/SKILL.md`, has
   subagents with a fresh context (`invoke_subagent`), and has no code
   review command.
+
+Checked on 2026-11-28 with OpenCode 2.4.1.
+
+- A directory at `.opencode/plugins/<name>/index.ts` loads without a
+  `package.json` or an entry in `opencode.json`, and may import
+  `@opencode/plugin`.
+- `Plugin.define({ id, setup })` runs `setup` when OpenCode loads the
+  project; `ctx.location.directory` is the directory of the location.
+- `tool.hook("execute.before")` sees the agent's shell command as
+  `tool: "shell"` and `input.command`. Throwing from it blocks the command
+  and shows the thrown message to the model.
+- `shell.hook("create.before")` runs after the tool hook for a command that
+  is allowed, and not at all for one the tool hook blocked.
+- `session.hook("context")` can add text to `event.system` for a model
+  request, which is how the plugin surfaces `activate-hooks`' note.
+  `event.system` is fresh for each request: OpenCode's own plugin pushes
+  its worktree hint there on every call.

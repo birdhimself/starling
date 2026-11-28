@@ -22,6 +22,10 @@ tests, commit messages, pull requests or issues. Use neutral examples.
 - Every skill in `.starling/skills/` is linked from `.claude/skills/<name>`
   and `.agents/skills/<name>`, as the installer links it elsewhere, so this
   repository uses its own skills. A test checks the links.
+- `.opencode/plugins/starling/` is a copy of
+  `.starling/opencode/plugins/starling/`, as the installer writes it, so
+  that this repository runs its own plugin. Edit the source and copy it
+  over; a test checks that they match.
 - Write and change skills with the `write-skill` skill: its
   `references/rules.md` holds the rules for skills, and the lint of the
   `test-skill` skill checks the mechanical ones, also in `sh tests/run`.

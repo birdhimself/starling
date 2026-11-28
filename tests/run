@@ -105,6 +105,15 @@ fi
 if cmp -s "$root/.agents/hooks.json" "$root/.starling/agents-hooks.json"; then ok; else
 	bad "settings: .agents/hooks.json" "differs from .starling/agents-hooks.json"
 fi
+# Starling runs its own OpenCode plugin, as the installer writes it.
+if cmp -s "$root/.opencode/plugins/starling/index.ts" "$root/.starling/opencode/plugins/starling/index.ts"; then ok; else
+	bad "plugin: .opencode/plugins/starling/index.ts" "differs from .starling/opencode/plugins/starling/index.ts"
+fi
+# The plugin runs Starling's activation and guard, rather than its own copies.
+plugin="$root/.starling/opencode/plugins/starling/index.ts"
+if grep -q 'activate-hooks' "$plugin" && grep -q 'deny-hook-bypass' "$plugin"; then ok; else
+	bad "plugin: wires Starling's scripts" "expected activate-hooks and deny-hook-bypass in $plugin"
+fi
 
 # Starling checks its own commits with the workflow the installer installs.
 if cmp -s "$root/.github/workflows/starling-commits.yml" "$root/.starling/workflows/github/starling-commits.yml"; then ok; else
@@ -1250,6 +1259,7 @@ assert "install: import line after the heading" [ "$(sed -n 3p "$tgt/AGENTS.md")
 assert "install: skill linked for Claude Code" linked .claude/skills/commit-changes
 assert "install: skill linked for Codex" linked .agents/skills/commit-changes
 assert "install: workflow on the default branch" grep -qx '      - master' "$tgt/.github/workflows/starling-commits.yml"
+assert "install: OpenCode plugin" cmp -s "$tgt/.opencode/plugins/starling/index.ts" "$tgt/.starling/opencode/plugins/starling/index.ts"
 assert "install: hooks active" [ "$(git -C "$tgt" config core.hooksPath)" = .starling/hooks ]
 if [ "$has_jq" = 1 ]; then
 	assert "install: project hook kept" grep -q 'lint.sh' "$tgt/.claude/settings.json"
@@ -1259,6 +1269,7 @@ if [ "$has_jq" = 1 ]; then
 fi
 expect "$tgt" "install: refuses a second install" 1 "already installed" "$root/install"
 commit_all "$tgt" "build: install Starling v0.1.0"
+echo stale >"$tgt/.opencode/plugins/starling/stale.ts"
 
 expect "$tgt" "update: to the newest release" 0 "Updated Starling from v0.1.0 to v0.2.0" .starling/bin/update
 if printf '%s\n' "$out" | grep -qF "adopt-starling"; then
@@ -1267,6 +1278,8 @@ else ok; fi
 assert "update: version" [ "$(cat "$tgt/.starling/VERSION")" = v0.2.0 ]
 assert "update: link to a removed skill removed" gone "$tgt/.claude/skills/commit-changes"
 assert "update: new workflow" [ -f "$tgt/.github/workflows/starling-extra.yml" ]
+assert "update: OpenCode plugin replaced" gone "$tgt/.opencode/plugins/starling/stale.ts"
+assert "update: OpenCode plugin" cmp -s "$tgt/.opencode/plugins/starling/index.ts" "$tgt/.starling/opencode/plugins/starling/index.ts"
 assert "update: one import line" [ "$(grep -c '@\.starling/AGENTS\.md' "$tgt/AGENTS.md")" = 1 ]
 assert "update: import line unchanged" [ "$(sed -n 3p "$tgt/AGENTS.md")" = "$import" ]
 if [ "$has_jq" = 1 ]; then
@@ -1302,6 +1315,7 @@ assert "install: AGENTS.md created" [ "$(cat "$plain/AGENTS.md")" = "# plain
 $import" ]
 assert "install: settings created" cmp -s "$plain/.claude/settings.json" "$plain/.starling/claude-settings.json"
 assert "install: Antigravity hooks created" cmp -s "$plain/.agents/hooks.json" "$plain/.starling/agents-hooks.json"
+assert "install: OpenCode plugin created" cmp -s "$plain/.opencode/plugins/starling/index.ts" "$plain/.starling/opencode/plugins/starling/index.ts"
 assert "install: no .prettierignore without Prettier" gone "$plain/.prettierignore"
 
 if printf '%s\n' "$out" | grep -qF "The forge is unknown without an origin remote"; then ok; else
@@ -1346,10 +1360,11 @@ if [ "$has_jq" = 1 ]; then
 	assert "install: the project's attribution.pr kept" grep -q '"pr": "By us"' "$fmt/.claude/settings.json"
 	assert "install: sessionUrl set" grep -q '"sessionUrl": false' "$fmt/.claude/settings.json"
 fi
-assert "install: Prettier ignores .starling/" [ "$(cat "$fmt/.prettierignore")" = "dist/
+assert "install: Prettier ignores Starling's files" [ "$(cat "$fmt/.prettierignore")" = "dist/
 
 # Starling's files are managed by Starling and replaced on every update.
-.starling/" ]
+.starling/
+.opencode/plugins/starling/" ]
 if [ "$has_jq" = 1 ]; then
 	if printf '%s\n' "$out" | grep -qF "run Prettier on it"; then ok; else
 		bad "install: note on the settings jq rewrote" "$out"
@@ -1358,6 +1373,7 @@ fi
 commit_all "$fmt" "build: install Starling v0.2.0"
 expect "$fmt" "update: with Prettier" 0 "Reinstalled Starling v0.2.0" .starling/bin/update
 assert "update: .starling/ ignored once" [ "$(grep -c '^\.starling/$' "$fmt/.prettierignore")" = 1 ]
+assert "update: OpenCode plugin ignored once" [ "$(grep -c '^\.opencode/plugins/starling/$' "$fmt/.prettierignore")" = 1 ]
 if printf '%s\n' "$out" | grep -qF "run Prettier on it"; then
 	bad "update: no settings note when jq changes nothing" "$out"
 else ok; fi
@@ -1366,6 +1382,17 @@ printf '{\n  extends: ["config:recommended"],\n  packageRules: [%s],\n}\n' "$rul
 commit_all "$fmt" "build: keep Renovate off Starling's files"
 expect "$fmt" "update: with the Renovate rule" 0 "Reinstalled Starling v0.2.0" .starling/bin/update
 if printf '%s\n' "$out" | grep -qF "Renovate"; then bad "update: no Renovate note once the rule exists" "$out"; else ok; fi
+
+# A source without the OpenCode plugin removes the installed one.
+noplugin=$tmp/no-plugin
+cp -R "$star" "$noplugin" && rm -r "$noplugin/.starling/opencode" || exit 2
+plug=$tmp/plugin-target
+{ git init -q "$plug" && echo "readme" >"$plug/README" && commit_all "$plug" "docs: start"; } || exit 2
+expect "$plug" "install: the OpenCode plugin before its removal" 0 "Installed Starling v0.2.0" "$root/install"
+assert "install: OpenCode plugin for the removal test" [ -f "$plug/.opencode/plugins/starling/index.ts" ]
+expect "$plug" "integrate: a source without the OpenCode plugin" 0 "Reinstalled Starling v0.2.0" \
+	"$noplugin/.starling/bin/integrate" "$noplugin" v0.2.0
+assert "integrate: the OpenCode plugin removed" gone "$plug/.opencode/plugins/starling"
 
 # A target where husky owns the hooks, AGENTS.md has no heading, a project
 # skill has Starling's skill name and jq is missing.
