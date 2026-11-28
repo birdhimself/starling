@@ -165,7 +165,7 @@ must not run.
   repository, `.starling/` is managed by Starling: change Starling's
   skills in Starling.
 - **A repository's own skills** live in `.agents/skills/<name>/`, where
-  Codex finds them, linked from `.claude/skills/<name>` as
+  Codex and OpenCode find them, linked from `.claude/skills/<name>` as
   `../../.agents/skills/<name>` for Claude Code. A skill that is still a
   real directory in `.claude/skills/` moves to `.agents/skills/` when it
   is next changed.

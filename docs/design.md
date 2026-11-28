@@ -543,6 +543,11 @@ the installer makes no entry in an `opencode.json`.
   leave it alone, like `.starling/`. The project's other plugins stay.
 - It is written for OpenCode V2 and tested with 2.4.1; an older OpenCode
   may not load it. The commit-msg hook and CI still check commits there.
+- No command per skill. OpenCode attaches a skill when the model chooses
+  its description or the user names it as `@<id>`; a command would add a
+  second name for the same thing. None of Starling's skills needs a
+  command's agent, model or subagent, and `ship-issue` spawns its reviewer
+  itself.
 
 ## Skills
 
@@ -558,10 +563,9 @@ them:
   `.claude/skills/` and `.agents/skills/`. A project's own are in
   `.agents/skills/<name>/`, where Codex, OpenCode and Antigravity CLI find
   them, linked from `.claude/skills/<name>` for Claude Code. Claude Code's
-  validator does not
-  read links, so a project's `.agents/skills` (which also holds the links to
-  Starling's skills) fails `--strict` on that warning alone, which
-  `test-skill` treats as expected.
+  validator does not read links, so a project's `.agents/skills` (which
+  also holds the links to Starling's skills) fails `--strict` on that
+  warning alone, which `test-skill` treats as expected.
 - **Policy files.** Starling's skills are generic and must not carry one
   repository's details. What a repository adds goes into
   `.agents/policy/<skill>.md`, which the skill reads when it runs, so it is
