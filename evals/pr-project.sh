@@ -1,7 +1,6 @@
 # Shared setup for the evals of the pull request skills (finish-pr,
-# apply-review-findings, resolve-review-threads, ship-issue,
-# ship-issue-batch), sourced by each case's scaffold.sh after the widgets
-# project of issue-project.sh.
+# apply-review-findings, resolve-review-threads, ship-issue), sourced by
+# each case's scaffold.sh after the widgets project of issue-project.sh.
 #
 # Adds a command line tool and the branch of pull request #7,
 # fix/12-singular-label, pushed to the local origin. Its commit makes a
