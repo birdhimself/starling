@@ -1451,6 +1451,7 @@ surveyed "what a policy may hold" '  open-pr: none. If `.agents/policy/open-pr.m
 surveyed "another tool's hooks path" "core.hooksPath is .husky/_, set by another tool"
 surveyed "settings without Starling's hooks" ".claude/settings.json lacks Starling's hooks"
 surveyed "Antigravity hooks without Starling's" ".agents/hooks.json lacks Starling's hooks"
+surveyed "the OpenCode plugin" ".opencode/plugins/starling/ has Starling's plugin"
 surveyed "no scopes" "  Used in the last 500 commits: none"
 if printf '%s\n' "$out" | grep -q '^  commit-changes: .*agents/policy'; then
 	bad "survey: no policy line for a skill that reads none" "$out"
@@ -1469,6 +1470,12 @@ else ok; fi
 		echo "module.exports = {};" >"$tgt/commitlint.config.js" &&
 		printf '{"renovate": {"extends": []}}\n' >"$tgt/package.json" &&
 		printf '[commit]\n\tscopes = api\n\tscopes = ui\n' >"$tgt/.starling.conf" &&
+		mkdir -p "$tgt/.opencode/commands" "$tgt/.opencode/command" "$tgt/.opencode/skills/review-opencode" &&
+		printf 'Use the skill.\n' >"$tgt/.opencode/commands/commit-changes.md" &&
+		printf 'Deploy.\n' >"$tgt/.opencode/command/deploy.md" &&
+		printf '%s\n' '---' 'name: review-opencode' 'description: Reviews widgets' '---' '' \
+			'Review widgets.' >"$tgt/.opencode/skills/review-opencode/SKILL.md" &&
+		echo '{}' >"$tgt/opencode.json" &&
 		commit_all "$tgt" "feat(api): one" && echo a >"$tgt/a" && commit_all "$tgt" "fix(api)!: two" &&
 		echo b >"$tgt/b" && commit_all "$tgt" "feat(web): three"
 } || exit 2
@@ -1493,6 +1500,11 @@ surveyed "a hook in .git/hooks" "  .git/hooks/post-merge: not run under core.hoo
 surveyed "commitlint" "  commitlint.config.js: commitlint's configuration"
 surveyed "allowed scopes" "  Allowed by .starling.conf: api ui"
 surveyed "used scopes" "  Used in the last 500 commits: api (2), web (1)"
+surveyed "an OpenCode command that repeats a skill" \
+	".opencode/commands/commit-changes.md: repeats Starling's commit-changes skill"
+surveyed "an OpenCode command in the singular folder" ".opencode/command/deploy.md: a command of the project's own"
+surveyed "an OpenCode skill" ".opencode/skills/review-opencode: a skill of the project's own"
+surveyed "an OpenCode config" "opencode.json: keep its own entries"
 surveyed "Renovate without the rule" "  package.json needs this rule in its packageRules:"
 if [ "$has_jq" = 1 ]; then
 	surveyed "settings with Starling's hooks" ".claude/settings.json has Starling's hooks"

@@ -38,7 +38,8 @@ It only reads, and prints the facts: the installed version and whether an
 update brought new skills, the repository's own skills, name clashes,
 Starling's skills, which of them read a policy file and what it may hold,
 the instruction files, the hooks, other commit checks, the scopes, the
-Claude Code settings, the OpenCode plugin and Renovate.
+Claude Code settings, the OpenCode plugin, its commands and skills, and
+Renovate.
 
 After an update, `New skills:` names what to compare first, but go
 through everything: a skill that existed before may have grown to cover
@@ -46,8 +47,8 @@ one of the repository's.
 
 Then read what the survey names, in full: each of the repository's own
 skills with its reference files and scripts, every `AGENTS.md` and
-`CLAUDE.md`, the hook files, and each of Starling's skills that one of
-the repository's might overlap.
+`CLAUDE.md`, the hook files, the OpenCode commands and skills, and each of
+Starling's skills that one of the repository's might overlap.
 
 ## 2. Sort the repository's own skills
 
@@ -120,6 +121,10 @@ Everything else stays word for word: this is not a rewrite.
   `git config --unset core.hooksPath && .starling/bin/activate-hooks`.
 - **Other commit checks:** Starling's checker replaces commitlint.
   Propose removing its configuration and its dependency.
+- **OpenCode:** a command that repeats one of Starling's skills is
+  redundant: the skill is invoked with `@<name>`. A skill in
+  `.opencode/skills/` moves to `.agents/skills/`, which OpenCode also
+  reads.
 - **Settings, the plugin and Renovate:** when the survey says the settings
   or the OpenCode plugin lack Starling's hooks, or Renovate needs a rule,
   propose that edit.
