@@ -195,7 +195,6 @@ No skill merges a pull request.
 | `resolve-review-threads` | Answers every unresolved review thread, changing code where a remark holds.  | Threads replied to and resolved |
 | `finish-pr`              | Folds fixups, rebases, waits for CI and marks the pull request ready.        | Ready pull request              |
 | `ship-issue`             | Implements an issue, has a fresh agent review it and applies the findings.   | Ready pull requests             |
-| `ship-issue-batch`       | Does the same for several issues in parallel, optionally as one stack.       | Ready pull requests             |
 | `clean-merged-branches`  | Deletes local branches whose work is on the base branch, after confirmation. | Deleted branches                |
 | `adopt-starling`         | Fits a repository's own skills, rules and hooks to the installed Starling.   | Changed files, never committed  |
 | `write-skill`            | Creates or changes a skill by Starling's rules.                              | Skill files                     |
@@ -211,9 +210,8 @@ I use Starling with Claude Code, Codex and Antigravity CLI (`agy`).
   does not resolve the import line, so the sentence around it asks Codex to
   read the file, which it does most of the time but not always. The rules
   that matter are enforced by the git hook and CI, so a miss costs a failed
-  check, not a bad commit. `ship-issue` and `ship-issue-batch` need Claude
-  Code or, for `ship-issue`, Antigravity CLI, because they spawn a fresh
-  agent to review.
+  check, not a bad commit. `ship-issue` needs Claude Code or Antigravity
+  CLI, because it spawns a fresh agent to review.
 - **Antigravity CLI** reads `AGENTS.md` and follows the second form of the
   import on the import line, `@[Starling](.starling/AGENTS.md)`. It finds
   the skills in `.agents/skills` and runs the hooks in `.agents/hooks.json`.

@@ -1,7 +1,7 @@
 schema_version: "1.1"
 name: ship-issue-skip-batch
 description: >-
-  Several issues at once are ship-issue-batch's.
+  ship-issue takes one issue, not several at once.
 tags: [ship-issue]
 context:
   scaffold_script: scaffold.sh

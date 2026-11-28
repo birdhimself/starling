@@ -273,10 +273,9 @@ Starling works in repositories on GitHub and on Forgejo.
   holds a short review procedure for it, with the same output. The other
   choices were a skill that ships without review and a `ship-issue` that
   drops the review where it cannot spawn a reviewer; both would mark pull
-  requests ready that nobody but their author read. `ship-issue-batch`
-  still needs Claude Code.
+  requests ready that nobody but their author read.
 - **Reviews take a range, not a pull request number.** The reviewers of
-  `ship-issue` and `ship-issue-batch` run `/code-review` on
+  `ship-issue` run `/code-review` on
   `origin/<base>...<head commit>`. A number makes `/code-review` look the
   pull request up itself, which it can only do on some forges, and the
   range is also the right diff for a pull request in a stack, whose base
@@ -529,6 +528,11 @@ them:
   skills by name and hold only the order, the hand-offs and the gates.
   Callers name a skill, never a file path or a step number, because paths
   and steps change.
+- **No batch skill.** `ship-issue` takes one issue; several are shipped
+  by running it once per issue. A skill that shipped several at once in
+  parallel worktree agents was removed: it depended on Claude Code's
+  agents and worktrees, was hard to carry to other agents, and saw little
+  use.
 - **A fixed verb table.** The verb in a name says where a skill ends, such
   as `commit-` at local commits and `ship-` at ready pull requests. It
   stays in Starling so that the words mean the same in every repository.
