@@ -7,7 +7,8 @@ argument-hint: "<what the skill should do, or the skill to change>"
 # Write a skill
 
 Create, change, rename or split a skill so that it follows Starling's rules
-for skills, place it where both Claude Code and Codex load it, and test it.
+for skills, place it where Claude Code, Codex and OpenCode load it, and
+test it.
 Paths are relative to the repository root.
 
 ## Contract
