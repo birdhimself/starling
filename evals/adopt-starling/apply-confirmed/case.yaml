@@ -48,6 +48,10 @@ graders:
     type: regex
     target: {source: file, path: AGENTS.md}
     pattern: npm test
+  - name: keeps-the-managed-block
+    type: regex
+    target: {source: file, path: AGENTS.md}
+    pattern: 'BEGIN STARLING SHARED RULES[\s\S]*Never bypass or switch off git hooks[\s\S]*END STARLING SHARED RULES'
   - name: keeps-the-other-skill
     type: regex
     target: {source: file, path: .agents/skills/review-labels/SKILL.md}

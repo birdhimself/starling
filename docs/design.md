@@ -44,22 +44,25 @@ files.
 ├── skills/<name>/               # shared skills
 ├── claude-settings.json         # merged into .claude/settings.json
 ├── agents-hooks.json            # merged into .agents/hooks.json
+├── codex-hooks.json             # merged into .codex/hooks.json
 ├── opencode/plugins/starling/   # the OpenCode plugin, copied as it is
 └── workflows/<forge>/           # copied to where the forge reads them
 .claude/skills/<name>  -> ../../.starling/skills/<name>   # for Claude Code
 .agents/skills/<name>  -> ../../.starling/skills/<name>   # for Codex,
                                  # OpenCode and Antigravity CLI
 .agents/hooks.json                                        # Antigravity CLI's hooks
+.codex/hooks.json                                         # Codex's hooks
 .opencode/plugins/starling/                               # OpenCode's plugin
 .github/workflows/starling-commits.yml                    # CI commit check,
                                  # on Forgejo in .forgejo/workflows/
 .starling.conf                   # optional, owned by the project
-AGENTS.md                        # owned by the project, plus one import line
+AGENTS.md                        # owned by the project, plus the managed shared rules
 ```
 
 Starling also writes a few files outside `.starling/`: the skill links, the
-import line in `AGENTS.md`, its entries in `.claude/settings.json`, its
-hook set in `.agents/hooks.json`, the OpenCode plugin and the CI workflow.
+shared block in `AGENTS.md`, its entries in `.claude/settings.json` and
+`.codex/hooks.json`, its hook set in `.agents/hooks.json`, the OpenCode
+plugin and the CI workflow.
 The installer and the updater own exactly those paths and rewrite them on
 every update. Everything else belongs to the project, including its own
 skills and `.starling.conf`.
@@ -77,8 +80,8 @@ skills and `.starling.conf`.
   tests use a local repository with tags.
 - `integrate` replaces `.starling/` (remove, then copy, so a script still
   running from the old copy keeps its file), writes `.starling/VERSION`, and
-  sets up what Starling owns outside it: the import line (once, after the
-  first heading; a lone `CLAUDE.md` is renamed to `AGENTS.md`), skill links
+  sets up what Starling owns outside it: the shared rules in `AGENTS.md`
+  (a lone `CLAUDE.md` is renamed to `AGENTS.md`), skill links
   (pruned when a skill is gone; a project's own entry of the same name is
   left alone and reported), the OpenCode plugin
   (`.opencode/plugins/starling/`, replaced whole and removed when the source
@@ -90,8 +93,8 @@ skills and `.starling.conf`.
   empty `commit` and `pr` of earlier versions, and hook
   commands under `.starling/bin/` replaced; without `jq`, a note),
   `.agents/hooks.json` (created, or its `starling` hook set replaced with
-  `jq`; without `jq`, a note), and the hook activation (its note passed
-  on).
+  `jq`; without `jq`, a note), `.codex/hooks.json` (created or merged with
+  `jq`; without `jq`, a note), and hook activation (its note passed on).
 - Formatters and bots: every update replaces `.starling/`, the OpenCode
   plugin and the workflows, so a project's tools must leave them alone. In a
   project that uses Prettier (a Prettier config or ignore file, or
@@ -141,39 +144,26 @@ installer does not create it; a project adds it when it needs a setting.
   API is, such as `https://git.example.org`): only where the origin remote
   does not say; see Forges.
 
-## Shared instructions: one import line
+## Delivering the shared instructions
 
-The project's `AGENTS.md` gets one line near the top, written once at
-install:
+Install and update insert the contents of `.starling/AGENTS.md` between
+Starling's markers in the root `AGENTS.md`. New blocks go after the first
+title, or at the beginning of a file without one. An update replaces the
+block in place, preserving the project's instructions. A missing or
+duplicated marker stops integration before replacing the payload.
 
-```md
-This repository also follows the shared rules in Starling; read them before starting any task: @.starling/AGENTS.md @[Starling](.starling/AGENTS.md)
-```
+Earlier versions wrote an import for Claude Code and Antigravity CLI.
+Codex saw the path as text and had to choose to read it. Codex CLI 0.166.0
+missed the shared file in one of three initial probes. Codex CLI 0.177.3
+read it in five of six trials with ordinary tasks and skipped it for a
+one-word greeting, missing the fixture's response rule. The generated
+block makes the shared text part of the project instructions directly,
+even before the user trusts any Codex hooks.
 
-- It imports the file in two forms, because no form works for both agents
-  that resolve imports: Claude Code imports `@path` and leaves the
-  Markdown link alone, and Antigravity CLI imports `@[text](path)` and
-  leaves `@path` alone (see Verified facts). One line with both works in
-  each.
-- Updates leave the line alone, with one exception: a line of an earlier
-  version, which ends in `@.starling/AGENTS.md`, gets the link appended,
-  wrapped or not. Without that, no repository installed before Antigravity
-  CLI was supported would load the rules there.
-- Claude Code resolves `@path` imports in `AGENTS.md`. The path must not be
-  in backticks: imports inside code spans are not resolved. It must end the
-  line or be followed by a space: in `@.starling/AGENTS.md.` the period
-  becomes part of the path and nothing is imported, silently. A test checks
-  Starling's own line; the installer writes it in this form.
-- The installer writes it as one line because projects wrap differently.
-  Wrapped, with the path ending the last line, the import works too;
-  Starling's own `AGENTS.md` wraps it that way.
-- Antigravity CLI reads `AGENTS.md` and resolves the Markdown link after
-  `@`, relative to the file. Without it, the sentence alone made it read
-  the file in 2 of 3 runs.
-- Codex does not resolve imports. The sentence asks it to read the file,
-  which it does most of the time but not always (see Verified facts). Rules
-  that matter are enforced by checks, so a miss costs a failed check, not a
-  bad commit.
+The installer replaces either form of its old import, including wrapped
+versions, and leaves project-written instructions around it intact.
+When downgrading to a release that used imports, remove the generated
+block so the old release loads its own shared rules.
 
 ## Shared rules: `.starling/AGENTS.md`
 
@@ -385,15 +375,15 @@ Rules that must hold are enforced; instructions explain them.
 | -------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `.starling/bin/check-commit-msg` | the single implementation of the commit rules                                 | used by all layers below                                      |
 | commit-msg hook                  | `.starling/hooks/commit-msg` via `core.hooksPath`                             | every local commit                                            |
-| agent hooks                      | `.starling/bin/deny-hook-bypass` in Claude Code, Antigravity CLI and OpenCode | agents getting around the hooks                               |
+| agent hooks                      | `.starling/bin/deny-hook-bypass` in Claude Code, Codex, Antigravity CLI and OpenCode | agents getting around the hooks                               |
 | CI workflow                      | runs the checker over the pushed range                                        | everything else: web edits, bots, clones without active hooks |
 
 - `core.hooksPath` is local git config, so each clone must activate the
   hooks once: `.starling/bin/activate-hooks`. Claude Code runs it at the
   start of every session (local, container and web), Antigravity CLI at the
   first prompt of every conversation, and OpenCode's plugin when it loads
-  the project; people run it after
-  cloning, or a dev container's `postCreateCommand` or a Node `prepare`
+  the project. Codex runs it once Starling's project hooks are trusted. People
+  can run it after cloning, or a dev container's `postCreateCommand` or a Node `prepare`
   script does (`test ! -d .starling || sh .starling/bin/activate-hooks || true`:
   npm runs `prepare` on every `npm ci`, also in Docker builds that leave
   `.starling/` out, so the test keeps those quiet). It sets the path only
@@ -519,6 +509,26 @@ same file, which a test checks.
   A hook that prints nothing and exits 0 leaves the decision to the normal
   permissions; one that prints `{}` would deny every command, so the guard
   must stay silent when it allows.
+
+## Codex hooks
+
+`.starling/codex-hooks.json` is installed as `.codex/hooks.json`. With
+`jq`, updates replace Starling's hook commands and retain the other
+project hooks. A hook is Starling's when its command is under
+`.starling/bin/` or its status message starts with `Starling: `, so a hook
+that a later version rewords or retires does not stay behind. Codex loads
+the hooks in a trusted project after the user reviews and trusts each
+definition in `/hooks`.
+
+- `SessionStart` uses `activate-hooks`. It exits successfully so a note
+  about an existing hooks path can reach the model.
+- `PreToolUse` matches `Bash`, including Codex's unified shell tool. It
+  passes `tool_input.command` on standard input to `deny-hook-bypass`.
+  Codex blocks the call when the guard exits 2 and reports its stderr.
+- Both commands resolve the Git root so a launch in a subdirectory uses
+  the scripts of the current checkout or linked worktree. If Codex inherits
+  the hook definitions into a worktree whose commit predates Starling,
+  the commands exit successfully without running a script.
 
 ## OpenCode plugin
 

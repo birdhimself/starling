@@ -38,7 +38,7 @@ It only reads, and prints the facts: the installed version and whether an
 update brought new skills, the repository's own skills, name clashes,
 Starling's skills, which of them read a policy file and what it may hold,
 the instruction files, the hooks, other commit checks, the scopes, the
-Claude Code settings, the OpenCode plugin, its commands and skills, and
+agent hook settings, the OpenCode plugin, its commands and skills, and
 Renovate.
 
 After an update, `New skills:` names what to compare first, but go
@@ -90,9 +90,10 @@ each policy file may hold.
 
 ## 4. Go through the instructions
 
-Compare each `AGENTS.md` with the shared rules. For lines about commit
-messages, read the format in the `commit-changes` skill first: the commit
-check enforces it, so a line that asks for a type, a scope or a trailer
+Compare the project's instructions in each `AGENTS.md` with the shared
+rules. Leave Starling's marked block for the installer to manage. For lines
+about commit messages, read the format in the `commit-changes` skill first.
+The commit check enforces it, so a line that asks for a type, a scope or a trailer
 the format does not have, such as `chore`, contradicts it.
 
 - A line that repeats a shared rule goes.

@@ -15,13 +15,13 @@
 #   Starling's skills: each with its description
 #   Policy files:    for each of Starling's skills that reads one, whether
 #                    .agents/policy/<skill>.md exists and what it may hold
-#   Instructions:    AGENTS.md and CLAUDE.md files, and the import line
+#   Instructions:    AGENTS.md and CLAUDE.md files, and the shared rules
 #   Hooks:           who owns core.hooksPath, and hooks that Starling's hooks
 #                    do not run
 #   Commit checks:   other tools that check commit messages
 #   Scopes:          the scopes .starling.conf allows and the ones the last
 #                    500 commits used
-#   Settings:        whether .claude/settings.json, .agents/hooks.json and
+#   Settings:        whether .claude/settings.json, .agents/hooks.json, .codex/hooks.json and
 #                    .opencode/plugins/starling/ have Starling's hooks
 #   OpenCode:        commands and skills of the project's own, and its config
 #   Renovate:        whether its configuration leaves Starling's files alone
@@ -177,12 +177,13 @@ done
 echo "Instructions:"
 git ls-files -co --exclude-standard -- AGENTS.md '*/AGENTS.md' CLAUDE.md '*/CLAUDE.md' |
 	grep -v '^\.starling/' | sed 's/^/  /'
-if [ -f AGENTS.md ] && grep -q '@\.starling/AGENTS\.md @\[Starling\](\.starling/AGENTS\.md)$' AGENTS.md; then
-	echo "  AGENTS.md imports the shared rules"
-elif [ -f AGENTS.md ] && grep -q '@\.starling/AGENTS\.md$' AGENTS.md; then
-	echo "  AGENTS.md imports the shared rules for Claude Code only; the installer adds Antigravity CLI's form to the line"
+if [ -f AGENTS.md ] && grep -qxF '<!-- BEGIN STARLING SHARED RULES -->' AGENTS.md &&
+	grep -qxF '<!-- END STARLING SHARED RULES -->' AGENTS.md; then
+	echo "  AGENTS.md has Starling's managed shared rules"
+elif [ -f AGENTS.md ] && grep -Eq '@\.starling/AGENTS\.md( @\[Starling\]\(\.starling/AGENTS\.md\))?$' AGENTS.md; then
+	echo "  AGENTS.md uses the legacy shared rules import; an update replaces it with a managed block"
 else
-	echo "  AGENTS.md does not import the shared rules; the installer adds the line"
+	echo "  AGENTS.md lacks Starling's managed shared rules; an update adds them"
 fi
 [ ! -f CLAUDE.md ] || [ -L CLAUDE.md ] || [ ! -f AGENTS.md ] ||
 	echo "  CLAUDE.md exists next to AGENTS.md; the shared rules keep agent instructions in AGENTS.md"
@@ -252,6 +253,12 @@ if [ -f .agents/hooks.json ] && grep -q '\.starling/bin/deny-hook-bypass' .agent
 	echo "  .agents/hooks.json has Starling's hooks"
 else
 	echo "  .agents/hooks.json lacks Starling's hooks; set its \"starling\" entry to the one in .starling/agents-hooks.json"
+fi
+if [ -f .codex/hooks.json ] && grep -q '\.starling/bin/deny-hook-bypass' .codex/hooks.json &&
+	grep -q '\.starling/bin/activate-hooks' .codex/hooks.json; then
+	echo "  .codex/hooks.json has Starling's hooks"
+else
+	echo "  .codex/hooks.json lacks Starling's hooks; merge .starling/codex-hooks.json into it"
 fi
 if [ -f .opencode/plugins/starling/index.ts ] &&
 	grep -q 'deny-hook-bypass' .opencode/plugins/starling/index.ts &&

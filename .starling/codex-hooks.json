@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$top/.starling/bin/activate-hooks\" ] && sh \"$top/.starling/bin/activate-hooks\" || true",
+            "statusMessage": "Starling: Activate git hooks"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$top/.starling/bin/deny-hook-bypass\" ] || exit 0; exec sh \"$top/.starling/bin/deny-hook-bypass\"",
+            "statusMessage": "Starling: Check git command"
+          }
+        ]
+      }
+    ]
+  }
+}

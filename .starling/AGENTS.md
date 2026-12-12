@@ -1,7 +1,7 @@
 # Shared rules
 
 These rules come from [Starling](https://github.com/birdhimself/starling)
-and apply to every repository that imports this file. A repository's own
+and apply to every repository that installs Starling. A repository's own
 `AGENTS.md` may refine them for its project; its checks apply either way.
 
 `.starling/` and `.opencode/plugins/starling/` are managed by Starling and
