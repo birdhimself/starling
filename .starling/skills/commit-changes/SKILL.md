@@ -139,8 +139,9 @@ git reads only the last paragraph as trailers.
   Closing keywords such as `Closes #123` belong in the pull request, not in
   commits.
 - When you, an AI model, wrote or co-wrote the code or text the commit
-  changes, add `Co-authored-by: <model> <address>` with the model actually
-  running, e.g. `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>`.
+  changes, add `Co-authored-by: <model> <address>` for the model that did
+  the work, named as the shared rules say, e.g.
+  `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>`.
   Writing the message does not count: changes someone else made get no
   trailer, even when you commit them. Use the address the model's vendor
   publishes for it, and without one `noreply@<vendor>.invalid`, such as

@@ -33,9 +33,15 @@ them: changes belong in the Starling repository.
   `.githooks/<name>`, which Starling's hooks run after their own checks.
 - When you, an AI model, wrote or co-wrote the code or text a commit
   changes, end its message with `Co-authored-by: <model> <address>` for the
-  model actually running, in exactly this casing, e.g.
-  `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>`. A model whose
-  vendor publishes no address uses `noreply@<vendor>.invalid`, e.g.
+  model that did the work, in exactly this casing, e.g.
+  `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>`. Use its full
+  name or identifier as reported by the session or confirmed by the
+  maintainer, including version and variant (for example, GPT-6.2-Sol).
+  If all you know is a family name or the agent's name, ask for the exact
+  model with your other questions before the work starts. Never stop
+  running work to ask: use the most precise name you have and say so in
+  your report. A model whose vendor publishes no address uses
+  `noreply@<vendor>.invalid`, e.g.
   `Co-authored-by: Gemini 3 Pro <noreply@google.invalid>`. Committing
   someone else's edits does not count. This replaces any trailer your
   agent adds by default: write this one, and only this one.
@@ -60,8 +66,9 @@ them: changes belong in the Starling repository.
 - End every pull request, issue, comment, review or other text you post for
   the maintainer with a line that names you, the agent, and the model you
   run on, after a blank line: `🤖 Generated with <agent> using <model>`,
-  e.g. `🤖 Generated with Claude Code using Claude Opus 5.5`. Name the model
-  actually running; if you do not know it, name only the agent.
+  e.g. `🤖 Generated with Claude Code using Claude Opus 5.5`. Use the same
+  full model name or identifier as for commit attribution. If you have
+  only the family name or no model information, name only the agent.
   When you edit such text, keep one such line. This replaces Claude Code's
   own line, which names no model: write this one, and only this one.
 

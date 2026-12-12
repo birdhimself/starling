@@ -345,8 +345,12 @@ The `commit-changes` skill describes the format, and
   exactly this casing: `Refs`, `Co-authored-by`, `Signed-off-by`.
 - **`Co-authored-by` means an AI wrote or co-wrote the change.** Writing only
   the message does not count: an agent committing someone else's edits adds
-  no trailer. It names the model actually running. This is a rule in the
-  instructions, not a check, because humans commit too.
+  no trailer. Use the model's full name or identifier from the session or
+  the maintainer, including version and variant. An agent that lacks
+  the exact model asks up front with its other questions, never mid-run:
+  it then uses the most precise name it has and reports that. Git checks
+  the trailer's format. Its contents depend on session information Git
+  does not have.
 - **The address is the one the vendor publishes, else
   `noreply@<vendor>.invalid`.** The rules name no vendor's address as a
   rule, only in examples, so that every model follows the same rule and a
@@ -525,7 +529,11 @@ definition in `/hooks`.
 - `PreToolUse` matches `Bash`, including Codex's unified shell tool. It
   passes `tool_input.command` on standard input to `deny-hook-bypass`.
   Codex blocks the call when the guard exits 2 and reports its stderr.
-- Both commands resolve the Git root so a launch in a subdirectory uses
+- `UserPromptSubmit` and `SubagentStart` read the active model identifier
+  from Codex's hook input and pass it to the agent as attribution context.
+  Receiving the model with the prompt or subagent avoids relying on the
+  startup model after a model switch or in a subagent with its own model.
+- The commands resolve the Git root so a launch in a subdirectory uses
   the scripts of the current checkout or linked worktree. If Codex inherits
   the hook definitions into a worktree whose commit predates Starling,
   the commands exit successfully without running a script.
