@@ -1,6 +1,6 @@
 ---
 name: ship-issue
-description: Takes an issue through the whole pipeline in Claude Code, Antigravity CLI or OpenCode. It implements the issue with implement-issue, has each resulting pull request reviewed by a fresh agent that never saw the implementation, applies the findings with apply-review-findings, asks the user about held findings in one round, and brings each pull request to ready with finish-pr. Ends at ready pull requests, never merged. Use when asked to ship, fully deliver, or implement and review an issue end to end. Do not use for implementing without a review (use `implement-issue`), for shipping several issues at once, for answering review threads (use `resolve-review-threads`), for reviewing an existing pull request on its own, or for merging.
+description: Takes an issue through the whole pipeline in Claude Code, Codex, Antigravity CLI or OpenCode. It implements the issue with implement-issue, has each resulting pull request reviewed by a fresh agent that never saw the implementation, applies the findings with apply-review-findings, asks the user about held findings in one round, and brings each pull request to ready with finish-pr. Ends at ready pull requests, never merged. Use when asked to ship, fully deliver, or implement and review an issue end to end. Do not use for implementing without a review (use `implement-issue`), for shipping several issues at once, for answering review threads (use `resolve-review-threads`), for reviewing an existing pull request on its own, or for merging.
 argument-hint: "<issue>"
 ---
 
@@ -11,8 +11,11 @@ saw the implementation happen, fold the fixes in, and end with ready pull
 requests. What is left for the user is testing the change and merging it.
 
 This skill needs an agent that can spawn a subagent with a fresh context:
-Claude Code, Antigravity CLI or OpenCode. In another agent, say so, and
-offer the `implement-issue` skill followed by the `finish-pr` skill instead.
+Claude Code, Codex, Antigravity CLI or OpenCode. In another agent, say so
+before implementing anything, and offer the `implement-issue` skill
+followed by the `finish-pr` skill instead. When a fresh reviewer turns out
+to be unavailable later, report the blocker and keep any pull requests as
+drafts.
 
 ## Contract
 
@@ -45,13 +48,31 @@ the next step precisely because you wrote the code.
 For each pull request, bottom of a stack first, spawn a fresh reviewer
 with `references/reviewer-prompt.md` as its whole prompt. Fill it in with
 the repository's path, the pull request number, its head commit, its
-actual base branch (the branch below it in a stack), the policy's worktree
-setup, a patch path outside the repository and, in Antigravity CLI and
-OpenCode, the reviewer's worktree. Keep the prompt's parts for your agent:
+actual base branch (the branch below it in a stack) and the other fields
+used by the instructions for your agent:
 
 - **Claude Code:** the Agent tool with `subagent_type: "general-purpose"`
   and `isolation: "worktree"`, with the prompt's Claude Code parts. The
   reviewer runs `/code-review`.
+- **Codex:** Read the current `Head commit` and `Base` with
+  `.starling/bin/forge pr view <pr>` for each review. Fetch just that base
+  with `git fetch origin "refs/heads/$base"` and resolve `FETCH_HEAD` to
+  its commit SHA. Create a detached worktree at the exact pull request head:
+
+  ```sh
+  wt=$(mktemp -d "${TMPDIR:-/tmp}/review.XXXXXX") && git worktree add --detach "$wt" <head commit>
+  ```
+
+  Run any policy setup yourself inside that worktree. Check that its HEAD
+  still matches the pull request head and that tracked files are clean.
+  Spawn a fresh reviewer with the Codex prompt, passing the worktree and
+  resolved base SHA. Explicitly exclude the parent conversation
+  (`fork_turns: "none"`, or `fork_context: false` on tools with that
+  parameter). The reviewer uses `$review-agent` and returns findings.
+  Wait for the report. Once the reviewer has stopped, close the agent and
+  remove its worktree with `git worktree remove --force "$wt"`, including
+  on a failed review.
+
 - **Antigravity CLI:** first create the reviewer's worktree yourself:
 
   ```sh
@@ -88,15 +109,14 @@ Pass nothing else: no notes on how the change was made, and no assessment
 of your own. Never reuse a reviewer for a second pull request.
 
 Then use the `apply-review-findings` skill with the pull request, the
-reviewer's findings and its patch. It checks each finding against the
-code, sorts it into apply, drop or hold, folds the applied fixes into their
-commits and pushes. In a stack, review the next pull request only after the
-one below is amended and synced: the amend changes what the next reviewer
-must see.
+reviewer's findings and its patch, if supplied. It checks each finding
+against the code, sorts it into apply, drop or hold, folds the applied fixes
+into their commits and pushes. In a stack, review the next pull request
+only after the one below is amended and synced: the amend changes what the
+next reviewer must see.
 
-A reviewer that cannot be spawned, or in Claude Code cannot run
-`/code-review`, is a missing capability: report it rather than reviewing
-by hand, and leave the pull requests as drafts.
+If the reviewer or review capability is unavailable, report the blocker
+and leave the pull requests as drafts.
 
 ## 3. Ask about held findings
 
@@ -130,7 +150,8 @@ Do not merge: merging is the user's call, after their own test.
 ## Stop conditions
 
 - Everything `implement-issue` stops for.
-- A reviewer cannot be spawned, or in Claude Code cannot run
-  `/code-review` → report it; the pull requests stay drafts.
+- The reviewer cannot run in a fresh context, cannot access its worktree
+  or target, or cannot use the required review skill or command → report
+  it; the pull requests stay drafts.
 - A held finding is undecided → that pull request stays a draft.
 - CI stays red after one fix → report it with the output.

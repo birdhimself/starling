@@ -5,9 +5,30 @@ agent where the prompt offers one per agent, drops the others, and passes
 the result as a fresh reviewer's whole prompt. Add nothing about how the
 change was made. `{SETUP}` is the policy's command that prepares a
 worktree, or "nothing to prepare" without one. `{WORKTREE}` is the
-reviewer's worktree for Antigravity CLI and OpenCode.
+reviewer's worktree for Codex, Antigravity CLI and OpenCode. `{BASE_SHA}`
+is the fetched base commit for Codex. `{PATCH}` is a path outside the
+repository used by Claude Code, Antigravity CLI and OpenCode.
 
----
+## Codex
+
+You are reviewing pull request #{PR}, head `{HEAD_SHA}` against base
+`{BASE}` at `{BASE_SHA}`. Your worktree is `{WORKTREE}`. Use that
+directory for every command and file read. The primary checkout is
+`{PRIMARY}`.
+
+Use the `$review-agent` skill with this custom review target. If Codex
+omits it from the ordinary skill list, read its bundled instructions from
+`${CODEX_HOME:-$HOME/.codex}/skills/.system/review-agent/SKILL.md`.
+Verify that `git rev-parse HEAD` matches `{HEAD_SHA}`. Find the merge base with
+`git merge-base {HEAD_SHA} {BASE_SHA}` and inspect
+`git diff <merge-base> {HEAD_SHA}`. Review that range even if a local or
+remote branch ref has since moved.
+
+Return the findings and overall assessment in the skill's format, or
+report a blocker if the skill, worktree or comparison is unavailable.
+Keep the worktree read-only, including during validation.
+
+## Claude Code, Antigravity CLI and OpenCode
 
 You are reviewing pull request #{PR} in the repository at `{PRIMARY}`.
 

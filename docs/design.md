@@ -284,6 +284,11 @@ Starling works in repositories on GitHub and on Forgejo.
   output. The other choices were a skill that ships without review and a
   `ship-issue` that drops the review where it cannot spawn a reviewer;
   both would mark pull requests ready that nobody but their author read.
+- **Reviews in Codex.** The orchestrator creates a detached worktree at
+  the pull request head, resolves the fetched base to a commit and spawns
+  a subagent without parent conversation history. The subagent uses
+  `$review-agent` and returns findings. The orchestrator applies accepted
+  fixes through `apply-review-findings`.
 - **Reviews take a range, not a pull request number.** The reviewer runs
   on `origin/<base>...<head commit>`: Claude Code's `/code-review` command
   takes it as its argument, and the other reviewers read the diff
