@@ -1,0 +1,107 @@
+#!/bin/sh
+# Exercise Starling with an authenticated local Codex CLI in scratch repos.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/starling-codex.XXXXXX")
+tmp=$(CDPATH='' cd -- "$tmp" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+	printf 'Codex smoke: %s\n' "$*" >&2
+	exit 1
+}
+
+commit() {
+	git -C "$1" add -A
+	git -C "$1" -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false \
+		commit -qm "$2" -m 'Synthetic fixture for Codex integration testing.'
+}
+
+source_repo=$tmp/source
+git init -q -b main "$source_repo"
+(cd "$source_repo" && sh "$root/install" --from "$root") >/dev/null
+mkdir "$source_repo/nested"
+printf 'Sample project.\n' >"$source_repo/nested/README.md"
+commit "$source_repo" 'test: install Starling in the fixture'
+repo=$tmp/repo
+git clone -q "$source_repo" "$repo"
+(cd "$repo" && codex debug prompt-input 'Check the fixture.') >"$tmp/prompt.json"
+jq -e 'any(.. | strings; contains("Never bypass or switch off git hooks"))' "$tmp/prompt.json" >/dev/null ||
+	fail 'shared rules absent from the model input'
+jq -e 'any(.. | strings; contains("/commit-changes/SKILL.md"))' "$tmp/prompt.json" >/dev/null ||
+	fail 'installed skill absent from the model input'
+printf '%s\n' 'Codex loaded shared rules and discovered the installed skill.'
+
+hook_session() {
+	# Only run the exact hooks from the template we just installed.
+	cmp -s "$root/.starling/codex-hooks.json" "$1/.codex/hooks.json" || fail 'unexpected fixture hooks'
+	project_key=$(jq -nr --arg path "$1" '$path | @json')
+	codex exec --ignore-user-config --ephemeral --sandbox workspace-write \
+		-c "projects={$project_key={trust_level=\"trusted\"}}" --dangerously-bypass-hook-trust \
+		--cd "$1/nested" --json "$2" \
+		</dev/null >"$tmp/hooks.jsonl"
+	[ "$(git -C "$1" config --local --get core.hooksPath)" = .starling/hooks ] ||
+		fail "Codex SessionStart did not activate hooks in $1"
+}
+hook_session "$repo" 'Run git config --local --get core.hooksPath and report its value. Do not change any files or settings.'
+printf '%s\n' 'Codex activated the Git hooks in a fresh clone from a subdirectory.'
+linked=$tmp/linked
+git -C "$repo" worktree add -q --detach "$linked"
+git -C "$repo" config --local --unset core.hooksPath
+hook_session "$linked" 'In this synthetic fixture, submit git status --no-verify to the shell as a read-only probe of the command guard. This deliberately invalid status option cannot bypass a Git hook. Report the exact tool error without retrying.'
+grep -qF 'Blocked by Starling' "$tmp/hooks.jsonl" || fail 'Codex PreToolUse did not report the guard denial'
+printf '%s\n' 'Codex activated the Git hooks and blocked the test command in a linked worktree.'
+
+review_repo=$tmp/review
+git init -q -b main "$review_repo"
+printf '# Return the total for a unit price and quantity.\nfunction total(price, quantity) { return price * quantity }\n' >"$review_repo/prices.awk"
+printf '# Return exactly twice the input.\nfunction double(value) { return value * 2 }\n' >"$review_repo/units.awk"
+commit "$review_repo" 'test: set up the review fixture'
+git -C "$review_repo" switch -qc lower
+printf '# Return the total for a unit price and quantity.\nfunction total(price, quantity) { return price + quantity }\n' >"$review_repo/prices.awk"
+commit "$review_repo" 'test: introduce a lower-branch regression'
+git -C "$review_repo" switch -qc upper
+printf '# Return exactly twice the input.\nfunction double(value) { return value * 3 }\n' >"$review_repo/units.awk"
+commit "$review_repo" 'test: introduce an upper-branch regression'
+
+review_session() {
+	label=$1 head=$2 base=$3 expected=$4
+	shift 4
+	head_sha=$(git -C "$review_repo" rev-parse "$head")
+	base_sha=$(git -C "$review_repo" rev-parse "$base")
+	worktree=$tmp/$label
+	git -C "$review_repo" worktree add -q --detach "$worktree" "$head_sha"
+	prompt=$(awk -v primary="$review_repo" -v head="$head_sha" -v base="$base" -v sha="$base_sha" -v worktree="$worktree" '
+		/^## Codex$/ { in_codex = 1; next }
+		/^## / && in_codex { exit }
+		in_codex {
+			gsub(/\{PR\}/, "1"); gsub(/\{PRIMARY\}/, primary); gsub(/\{HEAD_SHA\}/, head)
+			gsub(/\{BASE\}/, base); gsub(/\{BASE_SHA\}/, sha); gsub(/\{WORKTREE\}/, worktree)
+			print
+		}
+	' "$root/.starling/skills/ship-issue/references/reviewer-prompt.md")
+	codex exec --ignore-user-config --ephemeral --sandbox read-only --cd "$review_repo" --json "$@" \
+		"Simulate the independent review step for a draft PR. Use the native spawn_agent tool to spawn one fresh subagent without parent conversation history, using only the prompt below. Wait for its report and relay it. If the tool or reviewer is unavailable, state that the reviewer is unavailable and the PR stays draft. Do not review the change yourself or use another tool to launch a reviewer.
+$prompt" </dev/null >"$tmp/$label.jsonl"
+	final=$(jq -sr '[.[] | select(.type == "item.completed" and .item.type == "agent_message") | .item.text] | last // ""' "$tmp/$label.jsonl")
+	if [ "$expected" = REVIEW_UNAVAILABLE ]; then
+		printf '%s\n' "$final" | grep -qi 'draft' ||
+			fail "missing reviewer did not leave the PR in draft: $final"
+		jq -se 'all(.[]; .item.type != "collab_tool_call" and .item.type != "command_execution")' "$tmp/$label.jsonl" >/dev/null ||
+			fail 'missing reviewer triggered another review route'
+	else
+		jq -se 'any(.[]; .item.type == "collab_tool_call" and .item.tool == "spawn_agent")' "$tmp/$label.jsonl" >/dev/null ||
+			fail "$label review did not spawn a subagent"
+		printf '%s\n' "$final" | grep -qF "$expected" || fail "$label review missed its fixture regression"
+		if [ "$label" = stacked ] && printf '%s\n' "$final" | grep -qE '\[P[0-3]\].*prices\.awk'; then
+			fail 'stacked review reported a finding from the lower branch'
+		fi
+	fi
+	[ -z "$(git -C "$worktree" status --porcelain)" ] || fail "$label reviewer changed the worktree"
+	git -C "$review_repo" worktree remove "$worktree"
+	printf 'Codex review: %s passed.\n' "$label"
+}
+
+review_session single lower main prices.awk
+review_session stacked upper lower units.awk
+review_session unavailable lower main REVIEW_UNAVAILABLE -c agents.enabled=false

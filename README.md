@@ -20,11 +20,11 @@ The reasons behind all of this are in [docs/design.md](docs/design.md).
 ## What a repository gets
 
 - **Shared rules for agents:** `.starling/AGENTS.md`, pulled into the
-  repository's `AGENTS.md` by one import line.
+  repository's `AGENTS.md` in a block updated by Starling.
 - **Checked commit messages:** one script,
   `.starling/bin/check-commit-msg`, run by a commit-msg hook and by a CI
   workflow on ready pull requests and pushes to the default branch.
-- **A guard against skipped checks:** a hook for Claude Code and
+- **A guard against skipped checks:** hooks for Claude Code, Codex and
   Antigravity CLI, and a plugin for OpenCode, that stop agents from
   bypassing the git hooks.
 - **[Skills](#skills)** for the work around issues, commits and pull
@@ -46,8 +46,8 @@ machine: no global git hooks path, nothing on `PATH`, nothing in
   its API cannot resolve a review thread: the skills say what they do
   instead.
 - `jq`, only to merge Starling's settings into an existing
-  `.claude/settings.json` or `.agents/hooks.json`. Without it, the
-  installer says what to merge.
+  `.claude/settings.json`, `.agents/hooks.json` or `.codex/hooks.json`.
+  Without it, the installer says what to merge.
 
 Forgejo support is experimental. It was tested against one Forgejo
 version, command by command, and no agent has yet taken an issue to a
@@ -71,11 +71,12 @@ Besides `.starling/`, the installer sets up:
 
 | Path                                             | What                                                                            |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `AGENTS.md`                                      | One import line after the first heading. A lone `CLAUDE.md` is renamed to this. |
+| `AGENTS.md`                                      | A managed block with the shared rules. A lone `CLAUDE.md` is renamed to this. |
 | `.claude/skills/<name>`, `.agents/skills/<name>` | A link to each of Starling's skills, for Claude Code and Codex.                 |
 | `.github/workflows/starling-commits.yml`         | The CI check of every commit. On Forgejo, in `.forgejo/workflows/`.             |
 | `.claude/settings.json`                          | The Claude Code hooks, and Claude Code's own commit and pull request lines off. |
 | `.agents/hooks.json`                             | The same hooks for Antigravity CLI, as the hook set named `starling`.           |
+| `.codex/hooks.json`                             | The Codex hooks. Review and trust them in `/hooks`.                           |
 | `.opencode/plugins/starling/`                    | The OpenCode plugin, which activates the hooks and guards shell commands.       |
 | `.prettierignore`                                | `.starling/` and the plugin, in a project that uses Prettier.                   |
 | `core.hooksPath` in the clone's git config       | Points to `.starling/hooks`, unless another tool already set it.                |
@@ -115,9 +116,10 @@ once:
 .starling/bin/activate-hooks
 ```
 
-Claude Code and Antigravity CLI do this at the start of every session, and
-OpenCode's plugin when it loads the project. For everyone else, a
-dev container's `postCreateCommand` can run it, or a Node `prepare` script:
+Claude Code and Antigravity CLI do this at session start, and OpenCode's
+plugin does it when it loads the project. Codex does it once you trust the
+project and approve Starling's hooks in `/hooks`. A dev container's
+`postCreateCommand` or a Node `prepare` script can also run it:
 
 ```sh
 test ! -d .starling || sh .starling/bin/activate-hooks || true
@@ -139,14 +141,17 @@ refuses to run with uncommitted changes to tracked files, so the diff shows
 only Starling's changes, and it commits nothing. Commit the result as
 `build: update Starling to vX.Y.Z`.
 
+When switching back to a release that used the shared-rules import,
+remove the managed block in `AGENTS.md` so that release uses its own rules.
+
 Never edit files in `.starling/` or `.opencode/plugins/starling/`: the next
 update overwrites them. Change them in this repository and release a new
 version.
 
 ## Adapting a project
 
-What a project decides for itself stays outside `.starling/`, where updates
-do not touch it.
+Keep project instructions outside the marked Starling block in `AGENTS.md`.
+Starling refreshes the block from `.starling/AGENTS.md` on update.
 
 | To                             | Use                                                                                     |
 | ------------------------------ | --------------------------------------------------------------------------------------- |
@@ -209,14 +214,12 @@ names one. No skill merges a pull request.
 I use Starling with Claude Code, Codex, OpenCode and Antigravity CLI
 (`agy`).
 
-- **Claude Code** gets all of it: the import line, the skills, and the
-  settings with the hooks.
-- **Codex** reads `AGENTS.md` and finds the skills in `.agents/skills`. It
-  does not resolve the import line, so the sentence around it asks Codex to
-  read the file, which it does most of the time but not always. The rules
-  that matter are enforced by the git hook and CI, so a miss costs a failed
-  check, not a bad commit. `ship-issue` needs Claude Code, Antigravity
-  CLI or OpenCode, because it spawns a fresh agent to review.
+- **Claude Code** reads the rules in `AGENTS.md`, loads the linked skills,
+  and runs the hooks in `.claude/settings.json`.
+- **Codex** reads the rules in `AGENTS.md` and finds the skills in
+  `.agents/skills`. It runs Starling's approved project hooks from
+  `.codex/hooks.json`. In `ship-issue` a fresh subagent uses its built-in
+  `$review-agent` skill and returns findings for the orchestrator to apply.
 - **OpenCode** reads `AGENTS.md` and finds the skills in `.claude/skills`
   and `.agents/skills`. Its plugin in `.opencode/plugins/starling/`
   activates the hooks when the project loads and runs the bypass guard,
@@ -224,9 +227,8 @@ I use Starling with Claude Code, Codex, OpenCode and Antigravity CLI
   `.agents/hooks.json`. Tested with OpenCode 2.4.1. In `ship-issue` it
   spawns the reviewer with the `subagent` tool; the reviewer does its own
   review, since OpenCode has no `/code-review`.
-- **Antigravity CLI** reads `AGENTS.md` and follows the second form of the
-  import on the import line, `@[Starling](.starling/AGENTS.md)`. It finds
-  the skills in `.agents/skills` and runs the hooks in `.agents/hooks.json`.
+- **Antigravity CLI** reads `AGENTS.md`, finds the skills in `.agents/skills`
+  and runs the hooks in `.agents/hooks.json`.
   In `ship-issue` its reviewer reviews by itself, since Antigravity CLI has
   no `/code-review`.
 
@@ -239,6 +241,10 @@ releases.
 ```sh
 sh tests/run
 ```
+
+With an authenticated Codex CLI and `jq`, `sh tests/codex-smoke` checks
+instruction and skill discovery, hook activation, and the independent review
+handoff in scratch repositories. It runs live Codex sessions.
 
 To try a change in another repository before releasing it:
 

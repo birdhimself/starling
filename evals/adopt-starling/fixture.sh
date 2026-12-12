@@ -25,10 +25,11 @@ echo v0.0.0 >.starling/VERSION
 mkdir -p lib test .claude/skills .agents/skills/create-pr .agents/skills/review-labels
 cp .starling/claude-settings.json .claude/settings.json
 
-cat >AGENTS.md <<'MD'
-# labels
-
-This repository also follows the shared rules in Starling; read them before starting any task: @.starling/AGENTS.md
+{
+  printf '%s\n\n' '# labels' '<!-- BEGIN STARLING SHARED RULES -->'
+  cat .starling/AGENTS.md
+  printf '\n%s\n' '<!-- END STARLING SHARED RULES -->'
+  cat <<'MD'
 
 Formats the labels of the widgets dashboard.
 
@@ -38,6 +39,7 @@ Formats the labels of the widgets dashboard.
   that is neither a feature nor a fix.
 - Open pull requests with the create-pr skill.
 MD
+} >AGENTS.md
 
 cat >package.json <<'MD'
 {

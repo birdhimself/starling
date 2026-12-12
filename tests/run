@@ -91,11 +91,23 @@ missing=$(for dir in "$root"/.starling/skills/*/; do
 done)
 if [ -z "$missing" ]; then ok; else bad "readme: lists every skill" "$missing"; fi
 
-# The import line has Claude Code's form and Antigravity CLI's. Claude Code
-# resolves an @ import only where the path ends the line or is followed by a
-# space: in "@.starling/AGENTS.md." the period becomes part of the path.
-if grep -q ' @\.starling/AGENTS\.md @\[Starling\](\.starling/AGENTS\.md)$' "$root/AGENTS.md"; then ok; else
-	bad "instructions: import line" "AGENTS.md needs a line ending in ' @.starling/AGENTS.md @[Starling](.starling/AGENTS.md)'"
+# Starling uses the same generated shared rules as consuming repositories.
+rules_start='<!-- BEGIN STARLING SHARED RULES -->'
+rules_end='<!-- END STARLING SHARED RULES -->'
+rules_body() {
+	awk -v start="$rules_start" -v stop="$rules_end" '
+		$0 == start { inside = 1; next }
+		$0 == stop { inside = 0; next }
+		inside { print }
+	' "$1"
+}
+rules_match() {
+	[ "$(rules_body "$1")" = "$(printf '\n'; cat "$2")" ] &&
+		[ "$(grep -cFx "$rules_start" "$1")" = 1 ] &&
+		[ "$(grep -cFx "$rules_end" "$1")" = 1 ]
+}
+if rules_match "$root/AGENTS.md" "$root/.starling/AGENTS.md"; then ok; else
+	bad "instructions: shared rules" "AGENTS.md needs the current shared rules between its Starling markers"
 fi
 
 # Starling uses its own Claude Code settings, as the installer writes them.
@@ -104,6 +116,9 @@ if cmp -s "$root/.claude/settings.json" "$root/.starling/claude-settings.json"; 
 fi
 if cmp -s "$root/.agents/hooks.json" "$root/.starling/agents-hooks.json"; then ok; else
 	bad "settings: .agents/hooks.json" "differs from .starling/agents-hooks.json"
+fi
+if cmp -s "$root/.codex/hooks.json" "$root/.starling/codex-hooks.json"; then ok; else
+	bad "settings: .codex/hooks.json" "differs from .starling/codex-hooks.json"
 fi
 # Starling runs its own OpenCode plugin, as the installer writes it.
 if cmp -s "$root/.opencode/plugins/starling/index.ts" "$root/.starling/opencode/plugins/starling/index.ts"; then ok; else
@@ -1214,6 +1229,7 @@ star=$tmp/star
 	mkdir "$star" && cp -R "$root/.starling" "$root/install" "$star"/ &&
 		git init -q -b main "$star" && commit_all "$star" "feat: one" && git -C "$star" tag v0.1.0 &&
 		rm -r "$star/.starling/skills/commit-changes" &&
+		printf '\nUpdated shared rule.\n' >>"$star/.starling/AGENTS.md" &&
 		for forge in github forgejo; do
 			cp "$star/.starling/workflows/$forge/starling-commits.yml" "$star/.starling/workflows/$forge/starling-extra.yml" || exit 2
 		done &&
@@ -1221,7 +1237,6 @@ star=$tmp/star
 } || exit 2
 STARLING_REPO=file://$star
 export STARLING_REPO
-import='This repository also follows the shared rules in Starling; read them before starting any task: @.starling/AGENTS.md @[Starling](.starling/AGENTS.md)'
 has_jq=0
 command -v jq >/dev/null 2>&1 && has_jq=1
 
@@ -1236,6 +1251,9 @@ tgt=$tmp/target
 		mkdir "$tgt/.agents" &&
 		printf '{"lint": {"PreToolUse": [{"matcher": "edit_file", "hooks": [{"type": "command", "command": "./lint.sh"}]}]}}\n' \
 			>"$tgt/.agents/hooks.json" &&
+		mkdir "$tgt/.codex" &&
+		printf '{"description":"Widgets","hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":"./lint.sh"},{"type":"command","command":"./old-check","statusMessage":"Starling: Check git command"}]}],"Stop":[{"hooks":[{"type":"command","command":"sh .starling/bin/retired"},{"type":"command","command":"./reworded","statusMessage":"Starling: Old wording"}]}]}}\n' \
+			>"$tgt/.codex/hooks.json" &&
 		commit_all "$tgt" "docs: start" &&
 		git -C "$tgt" update-ref refs/remotes/origin/master HEAD &&
 		git -C "$tgt" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
@@ -1255,7 +1273,10 @@ if printf '%s\n' "$out" | grep -qF "The adopt-starling skill compares them"; the
 fi
 assert "install: version" [ "$(cat "$tgt/.starling/VERSION")" = v0.1.0 ]
 assert "install: CLAUDE.md renamed" [ ! -e "$tgt/CLAUDE.md" ]
-assert "install: import line after the heading" [ "$(sed -n 3p "$tgt/AGENTS.md")" = "$import" ]
+assert "install: block after the heading" [ "$(sed -n 3p "$tgt/AGENTS.md")" = "$rules_start" ]
+assert "install: copied shared rules" rules_match "$tgt/AGENTS.md" "$tgt/.starling/AGENTS.md"
+assert "install: project rules kept" [ "$(tail -n 2 "$tgt/AGENTS.md")" = "
+Project rules." ]
 assert "install: skill linked for Claude Code" linked .claude/skills/commit-changes
 assert "install: skill linked for Codex" linked .agents/skills/commit-changes
 assert "install: workflow on the default branch" grep -qx '      - master' "$tgt/.github/workflows/starling-commits.yml"
@@ -1266,9 +1287,44 @@ if [ "$has_jq" = 1 ]; then
 	assert "install: Starling's hooks merged" grep -q 'deny-hook-bypass' "$tgt/.claude/settings.json"
 	assert "install: project's Antigravity hooks kept" grep -q 'lint.sh' "$tgt/.agents/hooks.json"
 	assert "install: Starling's Antigravity hooks set" grep -q '"starling"' "$tgt/.agents/hooks.json"
+	assert "install: project Codex hook kept" grep -qF './lint.sh' "$tgt/.codex/hooks.json"
+	assert "install: project Codex description kept" [ "$(jq -r .description "$tgt/.codex/hooks.json")" = Widgets ]
+	assert "install: Starling's Codex hooks merged" grep -qF 'deny-hook-bypass' "$tgt/.codex/hooks.json"
+	assert "install: old Starling Codex command replaced" [ "$(grep -c './old-check' "$tgt/.codex/hooks.json")" = 0 ]
+	assert "install: retired Starling Codex hooks removed" [ "$(grep -c 'bin/retired\|./reworded\|"Stop"' "$tgt/.codex/hooks.json")" = 0 ]
 fi
 expect "$tgt" "install: refuses a second install" 1 "already installed" "$root/install"
 commit_all "$tgt" "build: install Starling v0.1.0"
+if [ "$has_jq" = 1 ]; then
+	codex_clone=$tmp/codex-clone
+	git clone -q "$tgt" "$codex_clone" || exit 2
+	mkdir "$codex_clone/nested" || exit 2
+	start_cmd=$(jq -er '.hooks.SessionStart[].hooks[].command' "$codex_clone/.codex/hooks.json") || exit 2
+	guard_cmd=$(jq -er '.hooks.PreToolUse[].hooks[].command | select(contains("deny-hook-bypass"))' \
+		"$codex_clone/.codex/hooks.json") || exit 2
+	assert "Codex: new clone starts without local hooks" [ -z "$(git -C "$codex_clone" config --local --get core.hooksPath)" ]
+	expect "$codex_clone/nested" "Codex: SessionStart in a subdirectory" 0 "" sh -c "$start_cmd"
+	assert "Codex: SessionStart activates git hooks" [ "$(git -C "$codex_clone" config --local --get core.hooksPath)" = .starling/hooks ]
+	expect "$codex_clone" "Codex: valid commit with active hooks" 0 "" \
+		git -c user.name=Test -c user.email=test@example.com commit -q --allow-empty -F "$msgs/valid-full.msg"
+	expect "$codex_clone" "Codex: invalid commit rejected by active hooks" 1 "the header must be" \
+		git -c user.name=Test -c user.email=test@example.com commit -q --allow-empty -m 'bad commit'
+	codex_worktree=$tmp/codex-worktree
+	git -C "$codex_clone" worktree add -q --detach "$codex_worktree" || exit 2
+	expect "$codex_worktree" "Codex: SessionStart in a linked worktree" 0 "" sh -c "$start_cmd"
+	codex_guard() {
+		printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}\n' "$1" | sh -c "$guard_cmd"
+	}
+	(cd "$codex_worktree" && codex_guard 'git status --short')
+	assert "Codex: PreToolUse allows normal git commands" [ "$?" = 0 ]
+	out=$(cd "$codex_worktree" && codex_guard 'git commit --no-verify' 2>&1)
+	status=$?
+	assert "Codex: PreToolUse denies a hook bypass" [ "$status" = 2 ]
+	assert "Codex: PreToolUse returns the denial reason" [ -n "$out" ]
+	rm "$codex_worktree/.starling/bin/deny-hook-bypass"
+	(cd "$codex_worktree" && codex_guard 'git status --short')
+	assert "Codex: hooks inherited from the main checkout tolerate a missing payload" [ "$?" = 0 ]
+fi
 echo stale >"$tgt/.opencode/plugins/starling/stale.ts"
 
 expect "$tgt" "update: to the newest release" 0 "Updated Starling from v0.1.0 to v0.2.0" .starling/bin/update
@@ -1280,11 +1336,15 @@ assert "update: link to a removed skill removed" gone "$tgt/.claude/skills/commi
 assert "update: new workflow" [ -f "$tgt/.github/workflows/starling-extra.yml" ]
 assert "update: OpenCode plugin replaced" gone "$tgt/.opencode/plugins/starling/stale.ts"
 assert "update: OpenCode plugin" cmp -s "$tgt/.opencode/plugins/starling/index.ts" "$tgt/.starling/opencode/plugins/starling/index.ts"
-assert "update: one import line" [ "$(grep -c '@\.starling/AGENTS\.md' "$tgt/AGENTS.md")" = 1 ]
-assert "update: import line unchanged" [ "$(sed -n 3p "$tgt/AGENTS.md")" = "$import" ]
+assert "update: shared rules refreshed" rules_match "$tgt/AGENTS.md" "$tgt/.starling/AGENTS.md"
+assert "update: new shared rule" grep -qxF 'Updated shared rule.' "$tgt/AGENTS.md"
+assert "update: project rules kept" [ "$(tail -n 2 "$tgt/AGENTS.md")" = "
+Project rules." ]
 if [ "$has_jq" = 1 ]; then
 	assert "update: Starling's hooks not doubled" [ "$(grep -c 'deny-hook-bypass' "$tgt/.claude/settings.json")" = 1 ]
 	assert "update: Antigravity hooks not doubled" [ "$(grep -c 'deny-hook-bypass' "$tgt/.agents/hooks.json")" = 1 ]
+	assert "update: Codex hooks not doubled" [ "$(grep -c 'deny-hook-bypass' "$tgt/.codex/hooks.json")" = 1 ]
+	assert "update: project Codex hook not doubled" [ "$(grep -c './lint.sh' "$tgt/.codex/hooks.json")" = 1 ]
 fi
 commit_all "$tgt" "build: update Starling to v0.2.0"
 echo change >>"$tgt/AGENTS.md"
@@ -1295,6 +1355,7 @@ if printf '%s\n' "$out" | grep -qF "New skills: commit-changes. The adopt-starli
 	bad "update: hint at adopt-starling with the new skills" "$out"
 fi
 assert "update: skill linked again" linked .claude/skills/commit-changes
+assert "update: shared rule reverted on downgrade" rules_match "$tgt/AGENTS.md" "$root/.starling/AGENTS.md"
 assert "update: removed workflow removed" [ ! -e "$tgt/.github/workflows/starling-extra.yml" ]
 commit_all "$tgt" "build: update Starling to v0.1.0"
 expect "$tgt" "update: from a checkout" 0 "from v0.1.0 to v0.2.0" .starling/bin/update --from "$star"
@@ -1310,11 +1371,11 @@ expect "$plain" "install: into a bare project" 0 "Installed Starling v0.2.0" "$r
 if printf '%s\n' "$out" | grep -qF "adopt-starling"; then
 	bad "install: no hint at adopt-starling in a bare project" "$out"
 else ok; fi
-assert "install: AGENTS.md created" [ "$(cat "$plain/AGENTS.md")" = "# plain
-
-$import" ]
+assert "install: AGENTS.md created" [ "$(head -n 1 "$plain/AGENTS.md")" = '# plain' ]
+assert "install: shared rules in new file" rules_match "$plain/AGENTS.md" "$plain/.starling/AGENTS.md"
 assert "install: settings created" cmp -s "$plain/.claude/settings.json" "$plain/.starling/claude-settings.json"
 assert "install: Antigravity hooks created" cmp -s "$plain/.agents/hooks.json" "$plain/.starling/agents-hooks.json"
+assert "install: Codex hooks created" cmp -s "$plain/.codex/hooks.json" "$plain/.starling/codex-hooks.json"
 assert "install: OpenCode plugin created" cmp -s "$plain/.opencode/plugins/starling/index.ts" "$plain/.starling/opencode/plugins/starling/index.ts"
 assert "install: no .prettierignore without Prettier" gone "$plain/.prettierignore"
 
@@ -1402,6 +1463,7 @@ husky=$tmp/husky
 		mkdir -p "$husky/.claude/skills/commit-changes" &&
 		echo '{"model": "opus"}' >"$husky/.claude/settings.json" &&
 		mkdir "$husky/.agents" && echo '{"lint": {}}' >"$husky/.agents/hooks.json" &&
+		mkdir "$husky/.codex" && echo '{"description":"Widgets"}' >"$husky/.codex/hooks.json" &&
 		echo "# Own skill" >"$husky/.claude/skills/commit-changes/SKILL.md" &&
 		commit_all "$husky" "docs: start" && git -C "$husky" config core.hooksPath .husky/_
 } || exit 2
@@ -1411,28 +1473,51 @@ out=$(cd "$husky" && run "$root/install" v0.1.0 2>&1)
 status=$?
 unset STARLING_JQ
 assert "install: despite husky" [ "$status" -eq 0 ]
-for want in "core.hooksPath is" "belongs to the project" "by hand" 'entry of .agents/hooks.json'; do
+for want in "core.hooksPath is" "belongs to the project" "by hand" 'entry of .agents/hooks.json' 'into .codex/hooks.json by hand'; do
 	if printf '%s\n' "$out" | grep -qF -- "$want"; then ok; else
 		bad "install: note \"$want\"" "$out"
 	fi
 done
-assert "install: import line first without a heading" [ "$(sed -n 1p "$husky/AGENTS.md")" = "$import" ]
+assert "install: block first without a heading" [ "$(sed -n 1p "$husky/AGENTS.md")" = "$rules_start" ]
 assert "install: project skill untouched" real_dir "$husky/.claude/skills/commit-changes"
 assert "install: hooks path left to husky" [ "$(git -C "$husky" config core.hooksPath)" = .husky/_ ]
 assert "install: settings untouched without jq" [ "$(cat "$husky/.claude/settings.json")" = '{"model": "opus"}' ]
 assert "install: Antigravity hooks untouched without jq" [ "$(cat "$husky/.agents/hooks.json")" = '{"lint": {}}' ]
+assert "install: Codex hooks untouched without jq" [ "$(cat "$husky/.codex/hooks.json")" = '{"description":"Widgets"}' ]
 
-# A target with the import line of an earlier version, wrapped: an update
-# adds Antigravity CLI's form to it rather than a second line.
+# Migrate both forms of the old import, including wrapped text.
 early=$tmp/early
 {
 	git init -q "$early" &&
 		printf '# Early\n\nThis repository also follows the shared rules in Starling; read them\nbefore starting any task: @.starling/AGENTS.md\n\nRules.\n' >"$early/AGENTS.md" &&
 		commit_all "$early" "docs: start"
 } || exit 2
-expect "$early" "install: over the line of an earlier version" 0 "the form of the import that Antigravity CLI follows" "$root/install"
-assert "install: earlier import line completed" [ "$(sed -n 4p "$early/AGENTS.md")" = 'before starting any task: @.starling/AGENTS.md @[Starling](.starling/AGENTS.md)' ]
-assert "install: no second import line" [ "$(grep -c 'starling/AGENTS\.md' "$early/AGENTS.md")" = 1 ]
+expect "$early" "install: over the wrapped legacy import" 0 "Installed Starling" "$root/install"
+assert "install: wrapped legacy import replaced" rules_match "$early/AGENTS.md" "$early/.starling/AGENTS.md"
+assert "install: wrapped legacy import removed" [ "$(grep -c '@\.starling/AGENTS\.md' "$early/AGENTS.md")" = 0 ]
+assert "install: instructions after legacy import kept" grep -qxF 'Rules.' "$early/AGENTS.md"
+dual=$tmp/dual
+git init -q "$dual" || exit 2
+printf '%s\n\n%s\n%s\n%s\n\n%s\n' '# Widgets' 'This repository also follows the shared' \
+	'rules in Starling; read them before starting any task: @.starling/AGENTS.md' \
+	'@[Starling](.starling/AGENTS.md)' 'Project rules.' >"$dual/AGENTS.md"
+expect "$dual" "install: over the dual legacy import" 0 "Installed Starling" "$root/install"
+assert "install: dual import replaced" rules_match "$dual/AGENTS.md" "$dual/.starling/AGENTS.md"
+assert "install: dual import removed" [ "$(grep -c '@\.starling/AGENTS\.md' "$dual/AGENTS.md")" = 0 ]
+
+broken=$tmp/broken-rules
+git init -q "$broken" || exit 2
+printf '%s\n%s\n' "$rules_start" 'Project rules.' >"$broken/AGENTS.md"
+expect "$broken" "install: refuses a broken block" 1 "check the Starling block markers" "$root/install"
+assert "install: broken instructions left alone" [ "$(cat "$broken/AGENTS.md")" = "$rules_start
+Project rules." ]
+assert "install: refuses broken block before writing payload" gone "$broken/.starling"
+
+malformed=$tmp/malformed-codex
+git init -q "$malformed" && mkdir "$malformed/.codex" || exit 2
+printf '%s\n' '{} {}' >"$malformed/.codex/hooks.json"
+expect "$malformed" "install: reports invalid Codex config" 0 "into .codex/hooks.json by hand" "$root/install"
+assert "install: leaves invalid Codex config intact" [ "$(cat "$malformed/.codex/hooks.json")" = '{} {}' ]
 
 # adopt-starling's survey script, in the targets above. $husky has an
 # install that is not committed, a project skill with one of Starling's
@@ -1451,6 +1536,7 @@ surveyed "what a policy may hold" '  open-pr: none. If `.agents/policy/open-pr.m
 surveyed "another tool's hooks path" "core.hooksPath is .husky/_, set by another tool"
 surveyed "settings without Starling's hooks" ".claude/settings.json lacks Starling's hooks"
 surveyed "Antigravity hooks without Starling's" ".agents/hooks.json lacks Starling's hooks"
+surveyed "Codex hooks without Starling's" ".codex/hooks.json lacks Starling's hooks"
 surveyed "the OpenCode plugin" ".opencode/plugins/starling/ has Starling's plugin"
 surveyed "no scopes" "  Used in the last 500 commits: none"
 if printf '%s\n' "$out" | grep -q '^  commit-changes: .*agents/policy'; then
@@ -1492,7 +1578,7 @@ surveyed "a policy file its skill does not read" \
 	".agents/policy/commit-changes.md: Starling's commit-changes skill reads no policy file"
 surveyed "nested instructions" "  docs/AGENTS.md"
 surveyed "CLAUDE.md next to AGENTS.md" "CLAUDE.md exists next to AGENTS.md"
-surveyed "the import line" "AGENTS.md imports the shared rules"
+surveyed "the rules block" "AGENTS.md has Starling's managed shared rules"
 surveyed "active hooks" "core.hooksPath is .starling/hooks"
 surveyed "a project hook" "  .githooks/pre-commit: run by Starling's hook of the same name"
 surveyed "a husky hook" "  .husky/pre-push: a husky hook"
@@ -1509,6 +1595,7 @@ surveyed "Renovate without the rule" "  package.json needs this rule in its pack
 if [ "$has_jq" = 1 ]; then
 	surveyed "settings with Starling's hooks" ".claude/settings.json has Starling's hooks"
 	surveyed "Antigravity hooks with Starling's" ".agents/hooks.json has Starling's hooks"
+	surveyed "Codex hooks with Starling's" ".codex/hooks.json has Starling's hooks"
 fi
 expect "$fmt" "survey: Renovate with the rule" 0 "  renovate.json5 leaves Starling's files alone" "$survey"
 surveyed "a committed first install" "Starling: v0.2.0, a first install, committed"
