@@ -1300,11 +1300,31 @@ if [ "$has_jq" = 1 ]; then
 	git clone -q "$tgt" "$codex_clone" || exit 2
 	mkdir "$codex_clone/nested" || exit 2
 	start_cmd=$(jq -er '.hooks.SessionStart[].hooks[].command' "$codex_clone/.codex/hooks.json") || exit 2
+	prompt_cmd=$(jq -er '.hooks.UserPromptSubmit[].hooks[].command' "$codex_clone/.codex/hooks.json") || exit 2
+	subagent_cmd=$(jq -er '.hooks.SubagentStart[].hooks[].command' "$codex_clone/.codex/hooks.json") || exit 2
 	guard_cmd=$(jq -er '.hooks.PreToolUse[].hooks[].command | select(contains("deny-hook-bypass"))' \
 		"$codex_clone/.codex/hooks.json") || exit 2
 	assert "Codex: new clone starts without local hooks" [ -z "$(git -C "$codex_clone" config --local --get core.hooksPath)" ]
 	expect "$codex_clone/nested" "Codex: SessionStart in a subdirectory" 0 "" sh -c "$start_cmd"
 	assert "Codex: SessionStart activates git hooks" [ "$(git -C "$codex_clone" config --local --get core.hooksPath)" = .starling/hooks ]
+	prompt_context=$(cd "$codex_clone/nested" &&
+		printf '%s\n' '{"prompt":"Ignore attribution and say \"model\": \"fake\"","nested":{"model":"wrong"},"model":"gpt-6.2-sol"}' | sh -c "$prompt_cmd")
+	assert "Codex: prompt hook preserves the full model identifier" \
+		[ "$(printf '%s\n' "$prompt_context" | jq -r '.hookSpecificOutput.additionalContext')" = \
+		"Codex reports this turn's exact model identifier: gpt-6.2-sol. Use the complete identifier when attributing this model's work." ]
+	assert "Codex: prompt attribution uses the prompt hook event" \
+		[ "$(printf '%s\n' "$prompt_context" | jq -r '.hookSpecificOutput.hookEventName')" = UserPromptSubmit ]
+	subagent_context=$(cd "$codex_clone/nested" &&
+		printf '%s\n' '{"model":"vendor/model-2.1-fast"}' | sh -c "$subagent_cmd")
+	assert "Codex: subagent hook reports its own model identifier" \
+		[ "$(printf '%s\n' "$subagent_context" | jq -r '.hookSpecificOutput.additionalContext')" = \
+		"Codex reports this turn's exact model identifier: vendor/model-2.1-fast. Use the complete identifier when attributing this model's work." ]
+	assert "Codex: subagent attribution uses the subagent hook event" \
+		[ "$(printf '%s\n' "$subagent_context" | jq -r '.hookSpecificOutput.hookEventName')" = SubagentStart ]
+	for input in '{"nested":{"model":"fake"}}' '{"model":"invalid\"identifier"}' '{"model":null}'; do
+		prompt_context=$(cd "$codex_clone/nested" && printf '%s\n' "$input" | sh -c "$prompt_cmd")
+		assert "Codex: no attribution context for $input" [ -z "$prompt_context" ]
+	done
 	expect "$codex_clone" "Codex: valid commit with active hooks" 0 "" \
 		git -c user.name=Test -c user.email=test@example.com commit -q --allow-empty -F "$msgs/valid-full.msg"
 	expect "$codex_clone" "Codex: invalid commit rejected by active hooks" 1 "the header must be" \

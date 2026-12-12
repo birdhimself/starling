@@ -43,8 +43,11 @@ hook_session() {
 	[ "$(git -C "$1" config --local --get core.hooksPath)" = .starling/hooks ] ||
 		fail "Codex SessionStart did not activate hooks in $1"
 }
-hook_session "$repo" 'Run git config --local --get core.hooksPath and report its value. Do not change any files or settings.'
-printf '%s\n' 'Codex activated the Git hooks in a fresh clone from a subdirectory.'
+hook_session "$repo" 'Run git config --local --get core.hooksPath and report its value. On a separate line report the exact model identifier supplied by Starling, using the form Starling model: <identifier>. If Starling did not supply it, say Starling model: unavailable. Do not change any files or settings.'
+jq -ser '[.[] | select(.type == "item.completed" and .item.type == "agent_message") | .item.text] | last // ""' "$tmp/hooks.jsonl" |
+	grep -Eq '^Starling model: [A-Za-z0-9._:/-]+$' || fail 'Codex did not report the model identifier supplied by Starling'
+if grep -qF 'Starling model: unavailable' "$tmp/hooks.jsonl"; then fail 'Codex did not receive the active model'; fi
+printf '%s\n' 'Codex activated the Git hooks and received its model identifier in a fresh clone.'
 linked=$tmp/linked
 git -C "$repo" worktree add -q --detach "$linked"
 git -C "$repo" config --local --unset core.hooksPath
