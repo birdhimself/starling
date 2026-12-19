@@ -47,8 +47,9 @@ branch in a clean checkout of it.
 ## 2. Fold leftovers
 
 When a subject starts with `fixup!`, `squash!` or `amend!`, fold it into
-the commit it corrects with the `commit-changes` skill, telling it to fold
-the pushed commit now, then push with `git push --force-with-lease`.
+the commit it corrects with the `commit-changes` skill, naming the pull
+request's base and telling it to fold the pushed commit now, then push
+with `git push --force-with-lease`.
 
 When `Behind base:` says `yes` and the base requires up-to-date
 branches, rebase onto the base, `git fetch origin && git rebase
@@ -86,7 +87,8 @@ mechanism. A rerun can confirm a pass but never clears a failure:
 blaming flakiness needs evidence for that specific cause.
 
 Fix the cause in the commit it belongs to, with the `commit-changes`
-skill, validate, push with lease, and wait again without `--mark-ready`.
+skill and the pull request's base, validate, push with lease, and wait
+again without `--mark-ready`.
 If the fix needs a decision the pull request did not settle, or the check
 fails again, stop and report the failure with its output.
 

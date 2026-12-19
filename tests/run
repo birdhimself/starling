@@ -1071,6 +1071,22 @@ expect "$work" "context: tracking the base is not pushed" 0 "Branch: from-base, 
 expect "$work" "context: tracking the base, local commit" 0 " local  docs: link the upstream issue" "$context"
 git -C "$work" checkout -q main || exit 2
 expect "$work" "context: the base branch itself" 0 "Branch: main, pushed to origin/main" "$context"
+git -C "$work" checkout -q -b develop main &&
+	git -C "$work" commit -q --allow-empty -F "$msgs/valid-breaking.msg" &&
+	git -C "$work" push -q origin develop 2>/dev/null &&
+	git -C "$work" checkout -q --no-track -b on-develop origin/develop &&
+	git -C "$work" commit -q --allow-empty -F "$msgs/valid-url-line.msg" || exit 2
+expect "$work" "context: a given base" 0 "Base: origin/develop, forked at $(git -C "$work" rev-parse --short origin/develop)" "$context" develop
+out=$(cd "$work" && "$context" develop)
+if printf '%s\n' "$out" | grep -qF "drop the v1 widget endpoints"; then
+	bad "context: a given base leaves its own commits out" "$out"
+else ok; fi
+expect "$work" "context: without the base, its commits count" 0 " local  feat(api)!: drop the v1 widget endpoints" "$context"
+git -C "$work" branch -q --set-upstream-to=origin/develop || exit 2
+expect "$work" "context: tracking a given base is not pushed" 0 "Branch: on-develop, never pushed" "$context" develop
+expect "$work" "context: a base not on the remote" 2 "base not found: nowhere" "$context" nowhere
+expect "$work" "context: usage" 2 "usage: context [BASE]" "$context" develop extra
+git -C "$work" checkout -q main || exit 2
 git -C "$work" checkout -q topic || exit 2
 printf '[commit]\n\tscopes = api\n\tscopes = ui\n' >"$work/.starling.conf"
 expect "$work" "context: scopes" 0 "Scopes: api ui" "$context"

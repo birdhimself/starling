@@ -189,7 +189,9 @@ the remote's host, say so:
 
 ## Skills
 
-In Claude Code, a skill's name is its slash command: `/implement-issue 456`.
+In Claude Code, a skill's name is its slash command: `/implement-issue 456`,
+or `/implement-issue 456 --base develop` to build on and target another
+branch than the default.
 OpenCode offers each skill to the model by its description, and `@<name>`
 names one. No skill merges a pull request.
 

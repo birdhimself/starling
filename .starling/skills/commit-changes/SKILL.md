@@ -12,7 +12,8 @@ relative to the repository root.
 ## Contract
 
 - **Input:** the uncommitted changes. A caller may narrow them to paths or a
-  topic, give the issue the work belongs to, or name a commit they fix.
+  topic, give the issue the work belongs to, name a commit they fix, or
+  name the base branch when it is not the default branch.
   Commits go on the current branch; creating or switching branches is the
   caller's decision, even on the base branch.
 - **Output:** local commits that pass the checker, and a short report.
@@ -25,7 +26,8 @@ relative to the repository root.
 
 ## 1. Gather the facts
 
-Run `.starling/skills/commit-changes/scripts/context`. It prints:
+Run `.starling/skills/commit-changes/scripts/context`, with the base
+branch as its argument when the caller named one. It prints:
 
 - `Scopes:` the only scopes a header may use. With none, headers take none.
 - `Branch:` and `Base:` the branch, the base branch and the commit this

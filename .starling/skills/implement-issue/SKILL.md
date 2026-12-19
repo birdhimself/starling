@@ -1,7 +1,7 @@
 ---
 name: implement-issue
 description: Implements an issue given by number, such as `#456`, end to end. It reads the whole thread, settles open questions with the user before writing code, implements with tests, commits, and opens draft pull requests that close the issue on merge, splitting larger work into a stack of reviewable pull requests. Ends at the draft pull requests. Use when asked to implement, build, fix or work on an issue, or to turn an issue into a pull request. Do not use for refining an issue that is not ready (use `refine-draft-issues`), for classifying or linking issues (use `triage-issue`), for reviewing or merging pull requests, for a change that has no issue, or for opening a pull request for work that is already done (use `open-pr`).
-argument-hint: "<issue>"
+argument-hint: "<issue> [--base BRANCH]"
 ---
 
 # Implement an issue
@@ -12,13 +12,17 @@ checking in on each step. Paths are relative to the repository root.
 
 ## Contract
 
-- **Input:** an issue as `#456`, `456` or its URL. A caller whose scope,
-  questions and split are already settled, such as a meta skill with the
-  user's answers, starts at "Branch".
+- **Input:** an issue as `#456`, `456` or its URL, and optionally
+  `--base BRANCH`, the branch to build on and open the pull requests
+  against, by default the default branch. A caller whose scope, questions
+  and split are already settled, such as a meta skill with the user's
+  answers, starts at "Branch", after checking a given base as "Read the
+  whole thread" says.
 - **Output:** branches with commits, draft pull requests whose bodies close
   the issue, and a report.
-- **Never:** work on the default branch; guess a product decision; merge;
-  mark a pull request ready; widen the change past the issue.
+- **Never:** work on the default branch or the base; guess a product
+  decision; merge; mark a pull request ready; widen the change past the
+  issue.
 
 ## 0. Read the policy
 
@@ -44,8 +48,16 @@ body. Later comments from the repository
 owner supersede the body, and the comment that settles a question is often
 not the newest. When the body and a comment disagree, the comment wins.
 
+When a base is given, check that it exists on the remote:
+
+```sh
+git fetch origin && git rev-parse --verify --quiet origin/<base>
+```
+
 Stop before implementing, and say why, when:
 
+- a given base does not exist on the remote: name the missing branch and
+  ask which base to use;
 - the issue carries the label the policy uses for an unready issue
   (`draft` by default), or has an "Open questions" section with
   unanswered entries: offer the `refine-draft-issues` skill instead;
@@ -103,11 +115,13 @@ its own. Wait for the answers.
 Name branches as the policy says, by default `<type>/<number>-<slug>`,
 with the type the commits will have.
 
+The base is the one given, otherwise the default branch.
+
 - One pull request:
-  `git fetch origin && git switch --no-track -c <branch> origin/<default branch>`
+  `git fetch origin && git switch --no-track -c <branch> origin/<base>`
 - A stack: create every branch up front, bottom first, with
-  `.starling/bin/forge stack init <branch-1> <branch-2> ...`, which
-  leaves you on the bottom one. If it says a tool is missing, stop and
+  `.starling/bin/forge stack init --base <base> <branch-1> <branch-2> ...`,
+  which leaves you on the bottom one. If it says a tool is missing, stop and
   say so. `.starling/bin/forge stack view` lists the branches, and
   `stack bottom`, `up`, `down` and `checkout <branch>` move between them.
 
@@ -122,7 +136,8 @@ Validate each branch with the commands `AGENTS.md` and the policy give for
 what it touches. Do not start servers the user runs themselves.
 
 Commit with the `commit-changes` skill, giving it the issue so that each
-commit ends with a `Refs: #<number>` trailer. Fold every `fixup!` commit
+commit ends with a `Refs: #<number>` trailer, and the base when it is not
+the default branch. Fold every `fixup!` commit
 before a pull request leaves draft.
 
 ## 7. Open the pull requests
@@ -135,16 +150,19 @@ The closing keyword belongs in the pull request body, never in a commit.
   its place in the stack, so that merging it does not close the issue.
 
 Each body has a summary, the validation actually run, the linked issue,
-and screenshots or recordings for interface changes. Name changes to the
-environment or services explicitly. Write the body to a file:
+and screenshots or recordings for interface changes. With a base other
+than the default branch, the body that closes the issue, the only one or
+the top of a stack, still says `Closes #<number>`, even though the forge
+may then not close the issue on merge. Name changes to the environment or
+services explicitly. Write the body to a file:
 
 ```sh
-.starling/bin/forge pr create --draft --title "<plain sentence>" --body-file <path>
+.starling/bin/forge pr create --draft --base <base> --title "<plain sentence>" --body-file <path>
 ```
 
 For a stack, `.starling/bin/forge stack submit --auto` pushes every
 branch and creates draft pull requests with generated titles, each based
-on the branch below; correct each with
+on the branch below and the bottom one on the base; correct each with
 `.starling/bin/forge pr edit <number> --title "..." --body-file <path>`.
 
 ## 8. Keep a stack healthy
@@ -160,7 +178,10 @@ into a branch.
 
 The pull request URLs in stack order, bottom first, and which one closes
 the issue; the validation run and its results; anything left out, with the
-reason. Work the issue does not cover becomes a proposed follow-up issue:
+reason. When the base is not the default branch, warn that the issue may
+not close on its own when the pull request merges, since GitHub closes
+issues only on merges into the default branch, so it may have to be closed
+by hand. Work the issue does not cover becomes a proposed follow-up issue:
 create it only when the user asks, with the `triage-issue` skill, blocked
 by this issue when it builds on this change.
 
@@ -168,8 +189,8 @@ by this issue when it builds on this change.
 
 - A product decision is open → ask in "Ask, then propose the split".
 - The plan or the split is not approved → do not create branches.
-- The issue is unready, closed, already implemented or blocked → stop as
-  "Read the whole thread" says.
+- The issue is unready, closed, already implemented or blocked, or a given
+  base is not on the remote → stop as "Read the whole thread" says.
 - The policy marks the work as needing agreement first → get it.
 - A stack is needed and `.starling/bin/forge stack` says a tool is missing
   → stop and say so.
