@@ -1,7 +1,7 @@
 ---
 name: ship-issue
 description: Takes an issue through the whole pipeline in Claude Code, Codex, Antigravity CLI or OpenCode. It implements the issue with implement-issue, has each resulting pull request reviewed by a fresh agent that never saw the implementation, applies the findings with apply-review-findings, asks the user about held findings in one round, and brings each pull request to ready with finish-pr. Ends at ready pull requests, never merged. Use when asked to ship, fully deliver, or implement and review an issue end to end. Do not use for implementing without a review (use `implement-issue`), for shipping several issues at once, for answering review threads (use `resolve-review-threads`), for reviewing an existing pull request on its own, or for merging.
-argument-hint: "<issue>"
+argument-hint: "<issue> [--base BRANCH]"
 ---
 
 # Ship an issue
@@ -19,7 +19,9 @@ drafts.
 
 ## Contract
 
-- **Input:** an issue as `#456`, `456` or its URL.
+- **Input:** an issue as `#456`, `456` or its URL, and optionally
+  `--base BRANCH`, the branch the pull requests target, by default the
+  default branch.
 - **Output:** the issue's pull requests, reviewed, with the accepted fixes
   folded in, ready with green checks; and a report.
 - **Never:** review the implementation yourself in place of a fresh
@@ -34,9 +36,10 @@ repository adds, such as the command that prepares an agent's worktree
 
 ## 1. Implement
 
-Use the `implement-issue` skill with the issue and follow it completely:
-it reads the thread, asks every question up front, gets the split approved,
-implements, validates and opens draft pull requests. All of its stop
+Use the `implement-issue` skill with the issue, and with `--base <base>`
+when one was given, and follow it completely: it reads the thread, asks
+every question up front, gets the split approved, implements, validates
+and opens draft pull requests. All of its stop
 conditions apply here. It decides on its own whether the issue needs an
 approved plan first; let it.
 
@@ -138,7 +141,9 @@ is your bug to fix in this run, not a reason for another review round.
 
 In stack order, bottom first:
 
-- each pull request's URL, its CI state, and which one closes the issue;
+- each pull request's URL, its CI state, and which one closes the issue,
+  with `implement-issue`'s warning when the base is not the default branch
+  that the issue may have to be closed by hand;
 - the review outcome: findings applied, dropped and why, held and what the
   user decided, or a clean review;
 - the validation run and its results;

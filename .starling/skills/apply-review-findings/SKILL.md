@@ -79,12 +79,12 @@ touch, and add or update tests for behavior a fix changed.
 ## 5. Fold and push
 
 Commit with the `commit-changes` skill, naming for each fix the commit it
-corrects and telling it to fold them now, since the pull request's
-commits are pushed. When a fix changes what a commit does, have it reword
-that commit's message too, so that the message still describes the
-commit. Then push with `git push --force-with-lease`. In a stack, amend
-the lowest branch first, then run `.starling/bin/forge stack sync`, so the
-branches above follow.
+corrects and the pull request's base branch, and telling it to fold them
+now, since the pull request's commits are pushed. When a fix changes what
+a commit does, have it reword that commit's message too, so that the
+message still describes the commit. Then push with
+`git push --force-with-lease`. In a stack, amend the lowest branch first,
+then run `.starling/bin/forge stack sync`, so the branches above follow.
 
 ## 6. Report
 

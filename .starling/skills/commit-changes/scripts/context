@@ -1,17 +1,23 @@
 #!/bin/sh
 # Starling: print the facts the commit-changes skill works from.
 #
-#   context
+#   context [BASE]
 #
 # Prints the scopes this repository allows, the branch, the base branch it
-# forked from, the branch's commits with whether each is pushed, any rebase
+# forked from (BASE, or else the remote's default branch), the branch's
+# commits with whether each is pushed, any rebase
 # or merge in progress, and the changed files. Run it anywhere inside the
 # repository.
 #
-# Exit status: 0, or 2 outside a work tree or with an unreadable
-# .starling.conf.
+# Exit status: 0, or 2 outside a work tree, with an unreadable
+# .starling.conf, for a BASE that does not exist or for a usage error.
 
 set -u
+
+[ $# -le 1 ] || {
+	echo "usage: context [BASE]" >&2
+	exit 2
+}
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || {
 	echo "context: not inside a git work tree" >&2
@@ -40,8 +46,20 @@ else
 	echo "Scopes: none, so headers take no scope"
 fi
 
-# Base: the remote's default branch, else main or master.
-base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) || base=
+# Base: BASE, where "develop" means the remote's branch of that name, else
+# the remote's default branch, else main or master.
+if [ -n "${1:-}" ]; then
+	base=$1
+	if git rev-parse -q --verify "refs/remotes/origin/$1^{commit}" >/dev/null; then
+		base=origin/$1
+	fi
+	git rev-parse -q --verify "$base^{commit}" >/dev/null || {
+		echo "context: base not found: $1" >&2
+		exit 2
+	}
+else
+	base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) || base=
+fi
 if [ -z "$base" ]; then
 	for candidate in origin/main origin/master main master; do
 		if git rev-parse -q --verify "$candidate^{commit}" >/dev/null; then
