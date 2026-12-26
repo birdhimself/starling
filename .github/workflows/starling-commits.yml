@@ -44,7 +44,9 @@ jobs:
     # a run that checks commits reports "Check commits". A plain name would
     # let a draft's skipped check stand in for a real one.
     name: ${{ github.event.pull_request.draft && 'Check commits (draft)' || 'Check commits' }}
-    runs-on: ubuntu-latest
+    # A repository or organization variable, since an update replaces this
+    # file: one runner label.
+    runs-on: ${{ vars.STARLING_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     # The commit-msg hook checks every commit locally, and drafts may still

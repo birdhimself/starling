@@ -443,6 +443,13 @@ Rules that must hold are enforced; instructions explain them.
     (`actions/checkout@<sha> # v7.0.1`), in the template and in Starling's
     own workflows, since a tag can be moved to other code. Starling bumps
     them in its releases; projects' Renovate leaves the file alone.
+  - The runner is the Actions variable `STARLING_RUNNER`, by default
+    `ubuntu-latest`. An update replaces the workflow, so a choice made in
+    the file would be lost, while a variable lives in the settings of the
+    repository or organization. A private repository on GitHub may want its
+    own runner, since GitHub bills hosted jobs by the minute, rounded up
+    per job, and this job is short and runs often. The variable holds one
+    label; a list would need `fromJSON` and is left out.
   - Drafts get their own concurrency group, so a draft's late run cannot
     cancel the run that checks the pull request once it is ready.
   - Ready pull requests and pushes to the default branch reject merge and
@@ -774,3 +781,11 @@ Checked on 2026-11-28 with OpenCode 2.4.1.
   request, which is how the plugin surfaces `activate-hooks`' note.
   `event.system` is fresh for each request: OpenCode's own plugin pushes
   its worktree hint there on every call.
+
+Checked on 2026-12-26 with Forgejo 15.0.11 and Forgejo Runner 12.13.2.
+
+- Forgejo evaluates `vars` in `runs-on`, with `||` for a default: with the
+  variable unset, the job ran on the default's runner, and with it set, on
+  the runner with that label.
+- While no runner has the label, the commit status stays pending, "Waiting
+  to run".
