@@ -36,7 +36,9 @@ jobs:
     # check would stand in for the real one once the draft is ready. The job
     # always runs, and only what it rejects depends on the draft state.
     name: Check commits
-    runs-on: ubuntu-latest
+    # A repository or organization variable, since an update replaces this
+    # file: one runner label.
+    runs-on: ${{ vars.STARLING_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:

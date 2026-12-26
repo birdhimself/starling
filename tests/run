@@ -135,6 +135,15 @@ if cmp -s "$root/.github/workflows/starling-commits.yml" "$root/.starling/workfl
 	bad "workflow: .github/workflows/starling-commits.yml" "differs from .starling/workflows/github/starling-commits.yml"
 fi
 
+# An update replaces the workflows, so a repository chooses the runner in a
+# variable, and without it the job runs where it always did.
+for forge in github forgejo; do
+	workflow=".starling/workflows/$forge/starling-commits.yml"
+	if [ "$(grep 'runs-on:' "$root/$workflow")" = "    runs-on: \${{ vars.STARLING_RUNNER || 'ubuntu-latest' }}" ]; then ok; else
+		bad "workflow: runner in $workflow" "expected runs-on to read STARLING_RUNNER and default to ubuntu-latest"
+	fi
+done
+
 # Starling uses its own skills, linked as the installer links them.
 for skill in "$root"/.starling/skills/*/; do
 	name=$(basename "$skill")

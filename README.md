@@ -157,6 +157,7 @@ Starling refreshes the block from `.starling/AGENTS.md` on update.
 | ------------------------------ | --------------------------------------------------------------------------------------- |
 | Allow commit scopes            | `.starling.conf`, below.                                                                |
 | Name the forge                 | `.starling.conf`, below. Only where the origin remote does not say.                     |
+| Choose the CI runner           | The Actions variable `STARLING_RUNNER`, below.                                          |
 | Refine the shared rules        | The project's own `AGENTS.md`.                                                          |
 | Add a git hook                 | `.githooks/<name>`, which Starling's hooks run after their own checks.                  |
 | Adapt one of Starling's skills | `.agents/policy/<skill>.md`, which that skill reads.                                    |
@@ -186,6 +187,20 @@ the remote's host, say so:
 	kind = forgejo
 	url = https://git.example.org
 ```
+
+The CI check of the commits runs on `ubuntu-latest`. To run it elsewhere,
+set the Actions variable `STARLING_RUNNER` to the label of another runner,
+in the settings of the repository or its organization, on GitHub or on
+Forgejo. Updates leave it alone. It holds one label, not a list.
+
+- The runner needs `git`, a POSIX `sh` and `awk`, and has to be able to run
+  `actions/checkout`, a JavaScript action.
+- When no runner has the label, the check stays queued and never reports a
+  result.
+- Do not use a self-hosted runner for a public repository: a pull request
+  from a fork can run its own code on it. A variable set on an organization
+  can reach its public repositories too: limit it to the private ones where
+  the forge allows that, or set it on each repository instead.
 
 ## Skills
 
